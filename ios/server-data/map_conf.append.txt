@@ -1,0 +1,30 @@
+// nostalRE iOS (ios/scripts/package.sh): monsters for prt_fild08a..d, the novice Izlude copies' west fields
+npc: npc/custom/nostalre-ios/academy_fields.txt
+// PlayRO d48: Classic Payon's maps (data/era-maps; cells in db/import/map_cache.dat, ids in
+// db/import/map_index.txt; NPCs in npc/custom/playro/old_payon.txt, Server Settings > Era)
+map: payo2
+map: pa2_in01
+// PlayRO d49: Ruined Morroc (npc/custom/playro/ruined_morocc.txt, Server Settings > Era - Morroc)
+map: morocc_fut
+// PlayRO d50: Classic Izlude, Classic Alberta, the Christmas towns (npc/custom/playro/era_*.txt; Keeper of Ages)
+map: izlude_old
+map: alberta_old
+map: prt_xmas
+map: gef_xmas
+map: alb_xmas
+map: alde_xmas
+map: prt_chxmas
+// PlayRO sd: the Sograt Desert fields Episode 12.1 took out (conf/maps_athena.conf comments them out; their cells are
+// in db/map_cache.dat, their ids in db/map_index.txt, the client has their files). Warps and monsters:
+// npc/custom/playro/closed_fields.txt (ios/scripts/playro-closed-fields.py); docs/modern/sd.md
+map: moc_fild04
+map: moc_fild05
+map: moc_fild06
+map: moc_fild08
+map: moc_fild09
+map: moc_fild10
+map: moc_fild14
+map: moc_fild15
+
+// fe (d57): PlayRO's own welcome line instead of rAthena's "Welcome to rAthena! ... report any bugs you find."
+motd_txt: npc/custom/nostalre-ios/motd.txt

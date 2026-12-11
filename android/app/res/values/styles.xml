@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- full screen, no title; the display cutout letterboxed (as iOS's safe area: the HUD never under a camera
+         hole). Honoured while target-sdk is 34: from 35 Android draws every window into the cutout. -->
+    <style name="PlayRO" parent="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen">
+        <item name="android:windowLayoutInDisplayCutoutMode">never</item>
+        <item name="android:windowBackground">@android:color/black</item>
+    </style>
+</resources>

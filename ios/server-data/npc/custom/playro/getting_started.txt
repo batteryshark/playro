@@ -1,0 +1,39 @@
+//===== PlayRO ================================================================
+//= fx3 (rv3 F7): "Getting started". A Novice off the ship in Izlude (the
+//= intro's last quest, 21008, done; izlude or an era copy izlude_a-d) gets one short quest in the log: "Visit
+//= the Criatura Academy" (88001), which the quest card routes to (the academy's
+//= door, izlude 127,255). Walking in (iz_ac01) completes it, with a line on what
+//= the academy is for. Nothing else is changed; the stock academy carries on.
+//= Rule getting_started (Quality of life, on); quest id 88001 in
+//= db/import/quest_db.yml; docs/SERVER-MODS.md row `getting-started`.
+//==============================================================================
+
+izlude	mapflag	loadevent
+izlude_a	mapflag	loadevent
+izlude_b	mapflag	loadevent
+izlude_c	mapflag	loadevent
+izlude_d	mapflag	loadevent
+iz_ac01	mapflag	loadevent
+
+-	script	PRS_GettingStarted	-1,{
+	end;
+OnPCLoadMapEvent:
+	if (Class != Job_Novice || !callfunc("F_PRS_SwitchGet", "getting_started"))
+		end;
+	.@map$ = strcharinfo(3);
+	if ((.@map$ == "izlude" || compare(.@map$, "izlude_")) && isbegin_quest(21008) == 2 && !isbegin_quest(88001)) {
+		setquest 88001;
+		dispbottom "Getting started: visit the Criatura Academy, north of the fountain. Its trainers teach the basics.";
+		end;
+	}
+	if (.@map$ == "iz_ac01" && isbegin_quest(88001) == 1) {
+		completequest 88001;
+		dispbottom "Welcome to the Criatura Academy. Talk to the trainers: each one teaches a part of the game, with a reward.";
+	}
+	end;
+
+OnInit:
+	callfunc "F_PRS_Mod", "getting-started", 1;
+	callfunc "F_PRS_Switch", "getting_started", "Quality of life", "Getting started (a first quest to the academy in Izlude)", "npc/custom/playro/getting_started.txt";
+	end;
+}

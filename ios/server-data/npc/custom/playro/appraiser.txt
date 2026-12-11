@@ -1,0 +1,72 @@
+//===== PlayRO ================================================================
+//= Appraiser (ap): identifies every unidentified item in the bag at once, for
+//= 40 z an item (a Magnifier's price), with rAthena's identifyall. nc (d57):
+//= Prontera only, beside the Healer (and Christmas Prontera's copy in
+//= era_towns_npcs.txt); ap's 48 other towns' copies removed (one NPC fewer in
+//= every town). Sprite 4_M_ALCHE_A (748 in kRO's table and ours).
+//= Cell: ios/scripts/npc-spots.py near 'Healer#prh_' (walkable, the Healer's
+//= walk area, no NPC on or next to it, outside warp and touch areas).
+//==============================================================================
+
+-	script	Appraiser#pra	-1,{
+
+	.@price = 40;	// Zeny per item (a Magnifier)
+	.@shown = 5;	// item names listed afterwards
+
+	.@n = identifyall(false);
+	mes "[Appraiser]";
+	if (.@n < 1) {
+		mes "Nothing to appraise.";
+		mes "Bring me unidentified items and I'll tell you what they are, " + .@price + " z apiece.";
+		close;
+	}
+	mes "You have " + .@n + " unidentified item" + (.@n == 1 ? "" : "s") + ".";
+	mes "Appraise " + (.@n == 1 ? "it" : "them all") + " for " + callfunc("F_InsertComma", .@n * .@price) + " z?";
+	next;
+	if (select("Appraise all:Cancel") != 1)
+		close;
+
+	// what is unidentified now (the bag can't change while we talk, but count again)
+	getinventorylist;
+	.@k = 0;
+	for (.@i = 0; .@i < @inventorylist_count; .@i++) {
+		if (!@inventorylist_identify[.@i]) {
+			.@ids[.@k] = @inventorylist_id[.@i];
+			.@k++;
+		}
+	}
+	.@n = identifyall(false);
+	.@cost = .@n * .@price;
+	mes "[Appraiser]";
+	if (.@n < 1) {
+		mes "Nothing to appraise.";
+		close;
+	}
+	if (Zeny < .@cost) {
+		mes "That comes to " + callfunc("F_InsertComma", .@cost) + " z, and you have " + callfunc("F_InsertComma", Zeny) + " z.";
+		mes "Come back when you have enough.";
+		close;
+	}
+	Zeny -= .@cost;
+	.@done = identifyall(true);
+	specialeffect2 EF_REPAIRWEAPON;
+	mes "Appraised " + .@done + " item" + (.@done == 1 ? "" : "s") + ".";
+	for (.@i = 0; .@i < .@k && .@i < .@shown; .@i++)
+		mes "^0055FF" + getitemname(.@ids[.@i]) + "^000000";
+	if (.@k > .@shown)
+		mes "...and " + (.@k - .@shown) + " more.";
+	close;
+}
+
+// Prontera only (nc), beside the Healer
+//============================================================
+prontera,157,190,4	duplicate(Appraiser#pra)	Appraiser#pra_prt	4_M_ALCHE_A
+
+// sr: registers with server_rules.txt (the client's capability handshake; docs/SERVER-MODS.md's ids)
+-	script	PRS_Mod_appraiser	-1,{
+	end;
+OnInit:
+	callfunc "F_PRS_Mod", "appraiser", 1;
+	callfunc "F_PRS_Switch", "appraiser", "Quality of life", "Appraiser (identify the bag)", "npc/custom/playro/appraiser.txt";
+	end;
+}

@@ -1,0 +1,242 @@
+//===== PlayRO ================================================================
+//= MVP difficulty for solo play (pG). Server Settings > Gameplay > MVP
+//= difficulty: Original (default) / Story / Heroic ($PRS_mvp_difficulty 0/1/2).
+//= Satan Morroc's way (d51, satan_morroc_story.txt) for every MVP:
+//= - Our map server (server mob.cpp mob_prs_mvp_apply) gives every
+//=   monster with the MVP flag the numbers below as it appears (a map's spawn,
+//=   a respawn, a script's or GM's monster, the MVP rooms, instances). Its
+//=   skills, summons and behaviour stay official; only numbers change: its
+//=   blows and skills deal a % of their damage, no hit takes more than a % of
+//=   the player's max HP (a big hit takes a large chunk, never all of it from
+//=   full), heals on it count a per mille, its summons deal a % of their damage
+//=   with a % of their HP (passed on to what they summon), and an MVP with more
+//=   HP than a solo fight's worth takes more damage (its HP bar as official).
+//=   Changing the setting gives the MVPs already out the new numbers at once.
+//= - Story: a fall in an MVP's fight rises near the MVP after a few seconds
+//=   (full HP; the arrival's invincibility as protection), no death penalty,
+//=   and the MVP keeps its HP; gear a strip took off in the fight goes back on
+//=   (uq: prsrestrip, Moonlight Flower's Divest All). Heroic: the same numbers, one life: a fall
+//=   restores the MVP's HP (the fight starts over). Original: official.
+//= - The map server marks a fall as part of an MVP's fight (pc_dead:
+//=   @prs_mvp_fight, the MVP's id) when the MVP or its summon dealt the blow,
+//=   or the player had hit an MVP on that map.
+//= - Story's grace (xr; $@PRSMvp_grace, 5 s): a fall and the MVP's death this
+//=   close still rise, in either order. The MVP first: the fall rises where it
+//=   was (pc_dead's @prs_mvp_won, the MVP's class; no death penalty). The fall
+//=   first: the map server (mob_dead) gets the player up where they fell as the
+//=   MVP dies, before its EXP, drops and MVP reward are shared (rAthena gives a
+//=   dead player none), and OnRisen puts stripped gear back on.
+//= Satan Morroc's rift fight keeps its own Story/Heroic/Original picker.
+//==============================================================================
+
+-	script	PlayRO_MvpDifficulty	-1,{
+	end;
+OnInit:
+	// Story / Heroic numbers (measured in pG: see CURRENT.md). 0 = official.
+	$@PRSMvp_atk = 12;	// % of its blows' damage
+	$@PRSMvp_skill = 4;	// % of its skills' damage
+	$@PRSMvp_cap = 55;	// a hit takes at most this % of the player's max HP
+	$@PRSMvp_heal = 100;	// per mille of the heals it receives
+	$@PRSMvp_slave = 50;	// % of the damage its summons deal
+	$@PRSMvp_slavehp = 50;	// % of their HP
+	$@PRSMvp_taken = 100;	// % of the damage it takes
+	$@PRSMvp_hitmin = 80;	// the player's hit chance on it and its summons at least this % (Baphomet's flee ~300: 1 blow in 4)
+	$@PRSMvp_ehp = 35000;	// a solo fight's worth of HP: an MVP lasting longer (HP x 100 / its own damage-taken %) takes more damage
+	$@PRSMvp_grace = 5000;	// xr: Story, ms: a fall this close to the MVP's death (before or after) still rises (map server)
+	// sr: the rule mvp_grace (Server Rules > Difficulty), kept in $PRS_mvp_grace (0 kept as -1; unset: 5000)
+	if ($PRS_mvp_grace)
+		$@PRSMvp_grace = ($PRS_mvp_grace == -1 ? 0 : $PRS_mvp_grace);
+	if ($PRS_mvp_difficulty)
+		debugmes "PlayRO mvp: difficulty " + callfunc("F_PRS_MvpName", $PRS_mvp_difficulty) + ", " + prsmvprefresh() + " MVPs out";
+	// GM measuring aid ($PRS_mvp_test, set by hand; 0 normally): 1 = a potion drinker's 700 HP a second for living
+	// players below their max HP; 2 = a fall in Heroic or Original rises where it fell after 4 s (counting falls);
+	// 8 = (map server) each Story/Heroic MVP's hit in the log; 4 = an MVP's death logs its falls and, 5 s later, brings the next MVP of $PRS_mvp_queue$ ("<id> <id> ...")
+	// beside its killer
+	freeloop(1);
+	while (1) {
+		sleep 1000;
+		if (!($PRS_mvp_test & 1))
+			continue;
+		.@n = getunits(BL_PC, .@pcs);
+		for (.@i = 0; .@i < .@n; .@i++)
+			if (attachrid(.@pcs[.@i])) {
+				if (Hp > 0 && Hp < MaxHp)
+					heal 700, 0;
+				detachrid;
+			}
+	}
+	end;
+
+OnPCDieEvent:
+	.@g = @prs_mvp_fight;
+	.@won = @prs_mvp_won;
+	@prs_mvp_fight = 0;
+	@prs_mvp_won = 0;
+	if (.@g && .@won && $PRS_mvp_difficulty == 1) {
+		// xr: the MVP died within the grace before this fall (playtest: Golden Thief Bug down, and him with it): rise
+		// where the fall was, the MVP's drops around it
+		.@mob$ = getmonsterinfo(.@won, MOB_NAME);
+		@prs_mvp_falls++;
+		debugmes "PlayRO mvp: " + strcharinfo(0) + " fell just after " + .@mob$ + " at " + gettimestr("%H:%M:%S", 21) + " (Story grace, fall " + @prs_mvp_falls + ")";
+		@prs_mvp_rise = 0;
+		dispbottom "You fall as " + .@mob$ + " falls... (you rise where you fell in a few seconds)";
+		addtimer 4000, strnpcinfo(3) + "::OnRise";
+		end;
+	}
+	if (.@g && $PRS_mvp_difficulty) {
+		getunitdata .@g, .@d;
+		if (!.@d[UMOB_CLASS])
+			end;
+		.@mob$ = getmonsterinfo(.@d[UMOB_CLASS], MOB_NAME);
+		@prs_mvp_falls++;
+		debugmes "PlayRO mvp: " + strcharinfo(0) + " fell fighting " + .@mob$ + " at " + gettimestr("%H:%M:%S", 21) + " (" + callfunc("F_PRS_MvpName", $PRS_mvp_difficulty) + ", fall " + @prs_mvp_falls + "), " + .@mob$ + " at " + .@d[UMOB_HP] + " / " + .@d[UMOB_MAXHP] + " HP";
+		if ($PRS_mvp_difficulty == 1) {
+			@prs_mvp_rise = .@g;
+			dispbottom "You fall... but the fight is not over. (you rise near " + .@mob$ + " in a few seconds)";
+			addtimer 4000, strnpcinfo(3) + "::OnRise";
+			end;
+		}
+		// Heroic: one life, the fight starts over
+		// (its heal rate set aside: setting HP heals through status_heal, which the per mille scales; pG-h1: 10%)
+		setunitdata .@g, UMOB_PRS_HEALRATE, 0;
+		setunitdata .@g, UMOB_HP, .@d[UMOB_MAXHP];
+		setunitdata .@g, UMOB_PRS_HEALRATE, .@d[UMOB_PRS_HEALRATE];
+		dispbottom .@mob$ + " recovers its strength. (Heroic: a fall starts the fight over)";
+	} else if ($PRS_mvp_test & 2) {
+		@prs_mvp_falls++;
+		debugmes "PlayRO mvp: " + strcharinfo(0) + " fell at " + gettimestr("%H:%M:%S", 21) + " (" + callfunc("F_PRS_MvpName", $PRS_mvp_difficulty) + ", fall " + @prs_mvp_falls + ")" + callfunc("F_PRS_MvpNear");
+	}
+	if ($PRS_mvp_test & 2) {
+		@prs_mvp_rise = 0;
+		addtimer 4000, strnpcinfo(3) + "::OnRise";
+	}
+	end;
+
+// GM measuring aid 4 (see OnInit): the fight's falls, and the next MVP
+OnNPCKillEvent:
+	if (!($PRS_mvp_test & 4) || getmonsterinfo(killedrid, MOB_MVPEXP) <= 0)
+		end;
+	debugmes "PlayRO mvp: " + getmonsterinfo(killedrid, MOB_NAME) + " killed by " + strcharinfo(0) + " at " + gettimestr("%H:%M:%S", 21) + " (" + callfunc("F_PRS_MvpName", $PRS_mvp_difficulty) + ", " + @prs_mvp_falls + " falls)";
+	@prs_mvp_falls = 0;
+	if ($PRS_mvp_queue$ == "")
+		end;
+	explode(.@q$, $PRS_mvp_queue$, " ");
+	.@n = getarraysize(.@q$);
+	@prs_mvp_next = atoi(.@q$[0]);
+	$PRS_mvp_queue$ = "";
+	for (.@i = 1; .@i < .@n; .@i++)
+		$PRS_mvp_queue$ = $PRS_mvp_queue$ + (.@i > 1 ? " " : "") + .@q$[.@i];
+	addtimer 5000, strnpcinfo(3) + "::OnNext";
+	end;
+OnNext:
+	getmapxy(.@m$, .@x, .@y, BL_PC);
+	monster .@m$, .@x + 5, .@y, "--ja--", @prs_mvp_next, 1;
+	debugmes "PlayRO mvp: " + getmonsterinfo(@prs_mvp_next, MOB_NAME) + " called beside " + strcharinfo(0) + " at " + gettimestr("%H:%M:%S", 21);
+	end;
+
+// xr: Story's grace, the fall first: the map server got the player up where they fell as the MVP died (mob_dead,
+// before its EXP, drops and MVP reward); the gear a strip took off goes back on, the pending OnRise is not needed
+OnRisen:
+	.@c = @prs_mvp_raised;
+	@prs_mvp_raised = 0;
+	deltimer strnpcinfo(3) + "::OnRise";
+	@prs_mvp_rise = 0;
+	.@n = prsrestrip();
+	dispbottom "You rise as " + getmonsterinfo(.@c, MOB_NAME) + " falls." + (.@n ? " Your gear is back on (" + .@n + " " + (.@n == 1 ? "piece" : "pieces") + ")." : "");
+	debugmes "PlayRO mvp: " + strcharinfo(0) + " rises as " + getmonsterinfo(.@c, MOB_NAME) + " falls at " + gettimestr("%H:%M:%S", 21) + " (Story grace)" + (.@n ? ", " + .@n + " stripped piece(s) back on" : "");
+	end;
+
+// Story: up again near the MVP (or where the fall was, when it is gone)
+OnRise:
+	if (Hp > 0)
+		end;
+	.@g = @prs_mvp_rise;
+	@prs_mvp_rise = 0;
+	getmapxy(.@m$, .@x, .@y, BL_PC);
+	if (.@g) {
+		getunitdata .@g, .@d;
+		if (.@d[UMOB_CLASS] && .@d[UMOB_HP] > 0) {
+			.@mx = .@d[UMOB_X]; .@my = .@d[UMOB_Y];
+			getmapunits(BL_MOB, .@m$, .@here);
+			if (inarray(.@here, .@g) >= 0) {	// on the player's map
+				// a walkable cell 4-6 cells from it, off any portal or NPC trigger (uq: a rise by Moonlight
+				// Flower near prt_fild08's north edge landed on its portal and went on to Prontera)
+				for (.@k = 0; .@k < 20; .@k++) {
+					.@tx = .@mx + rand(4, 6) * (rand(2) ? 1 : -1);
+					.@ty = .@my + rand(-6, 6);
+					if (checkcell(.@m$, .@tx, .@ty, cell_chkpass) && !checkcell(.@m$, .@tx, .@ty, cell_chknpc)) {
+						.@x = .@tx; .@y = .@ty;
+						break;
+					}
+				}
+			}
+		}
+	}
+	recovery 0;
+	// uq: gear a strip took off in the fight (Moonlight Flower's Divest All: weapon, shield, armour, helm) goes back
+	// on: the fall ended the strip, the items stayed in the bag (a rise without them fell again at once)
+	.@n = prsrestrip();
+	if (.@n) {
+		dispbottom "Your gear is back on (" + .@n + " " + (.@n == 1 ? "piece" : "pieces") + ").";
+		debugmes "PlayRO mvp: " + strcharinfo(0) + " rises, " + .@n + " stripped piece(s) back on";
+	}
+	warp .@m$, .@x, .@y;	// the arrival's invincibility
+	end;
+}
+
+// F_PRS_MvpName(<difficulty>)
+function	script	F_PRS_MvpName	{
+	switch (getarg(0)) {
+	case 1: return "Story";
+	case 2: return "Heroic";
+	}
+	return "Original";
+}
+
+// F_PRS_MvpNear: ", <MVP> at <hp> / <max> HP" for the nearest MVP on the attached player's map (the test log)
+function	script	F_PRS_MvpNear	{
+	getmapxy(.@m$, .@x, .@y, BL_PC);
+	.@n = getmapunits(BL_MOB, .@m$, .@gids);
+	for (.@i = 0; .@i < .@n; .@i++) {
+		getunitdata .@gids[.@i], .@d;
+		if (.@d[UMOB_CLASS] && !.@d[UMOB_MASTERAID] && getmonsterinfo(.@d[UMOB_CLASS], MOB_MVPEXP) > 0)
+			return ", " + getmonsterinfo(.@d[UMOB_CLASS], MOB_NAME) + " at " + .@d[UMOB_HP] + " / " + .@d[UMOB_MAXHP] + " HP";
+		deletearray .@d;
+	}
+	return "";
+}
+
+// F_PRS_MvpSet(<difficulty>): Server Settings > Gameplay
+function	script	F_PRS_MvpSet	{
+	$PRS_mvp_difficulty = getarg(0);
+	.@n = prsmvprefresh();
+	debugmes "PlayRO settings: MVP difficulty " + callfunc("F_PRS_MvpName", $PRS_mvp_difficulty) + " (" + strcharinfo(0) + "; " + .@n + " MVPs out take it now)";
+	return;
+}
+
+// sr: F_PRS_MvpGraceRule(<key>, <ms>): the Story rise grace (xr; the map server reads $@PRSMvp_grace)
+function	script	F_PRS_MvpGraceRule	{
+	$@PRSMvp_grace = getarg(1);
+	$PRS_mvp_grace = 0;	// DELETE the row: the next line INSERTs, written at once
+	if (getarg(1) != 5000)
+		$PRS_mvp_grace = (getarg(1) == 0 ? -1 : getarg(1));
+	return;
+}
+
+// sr: F_PRS_MvpRule(<key>, <value>): the rule's setter (server_rules.txt's F_PRS_RuleSet)
+function	script	F_PRS_MvpRule	{
+	callfunc "F_PRS_MvpSet", getarg(1);
+	return;
+}
+
+// sr: registers with server_rules.txt (the client's capability handshake; docs/SERVER-MODS.md's ids)
+-	script	PRS_Mod_mvpdiff	-1,{
+	end;
+OnInit:
+	callfunc "F_PRS_ModCpp", "mvp-difficulty", 20261112;
+	callfunc "F_PRS_Rule", "mvp_difficulty", "Difficulty", "choice", 0, 0, 2, "0=Original,1=Story,2=Heroic",
+		"MVP difficulty", "var:$PRS_mvp_difficulty", "F_PRS_MvpRule";
+	callfunc "F_PRS_Rule", "mvp_grace", "Difficulty", "number", 5000, 0, 10000, "", "Story rise grace (ms)",
+		"var:$@PRSMvp_grace", "F_PRS_MvpGraceRule";
+	end;
+}

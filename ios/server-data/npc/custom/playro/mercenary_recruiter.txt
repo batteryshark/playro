@@ -1,0 +1,104 @@
+//===== PlayRO ================================================================
+//= Mercenary Recruiter (pC-3): free mercenaries for a solo player, in Prontera
+//= beside the healer and the warper.
+//= Any of the stock guild mercenaries (Bow: Mina..Sukye, Spear: Rodin..Roux,
+//= Sword: David..Wayne, grades 1-10) and the special ones (Wild Rose,
+//= Egnigem Cenia, Doppelganger, Mimic, Disguise, Alice) the character
+//= qualifies for: the stock rule, base level at least the mercenary's level - 5
+//= (no Loyalty needed, no zeny, no summon scroll). Contract: 14 days of play
+//= time (the official one is 30 minutes). Talking again renews the contract
+//= (a fresh mercenary of the same kind, full HP/SP) or swaps it for another.
+//= The stock Mercenary Managers (Izlude, Prontera, Archer Village) still sell
+//= their scrolls.
+//==============================================================================
+
+prontera,153,192,4	script	Mercenary Recruiter#playro	4_M_JOB_KNIGHT2,{
+	.@contract = 14 * 24 * 3600 * 1000;	// ms of play time (int32: at most ~24 days)
+	setarray .@tname$, "Bow (Archer)", "Spear (Lancer)", "Sword (Fencer)", "Special";
+	setarray .@tfirst, 6017, 6027, 6037;
+	setarray .@glv, 20, 30, 40, 50, 60, 70, 80, 90, 95, 99,	// Bow
+		22, 34, 41, 55, 60, 72, 81, 90, 95, 99,				// Spear
+		20, 30, 40, 50, 60, 70, 80, 90, 95, 99;				// Sword
+	setarray .@sid, 1965, 1967, 1966, 2058, 2059, 2060;
+	setarray .@sname$, "Wild Rose", "Egnigem Cenia", "Doppelganger", "Mimic", "Disguise", "Alice";
+	setarray .@slv, 38, 58, 72, 51, 55, 62;
+
+	mes "[Mercenary Recruiter]";
+	mes "Adventuring alone? Take a mercenary along, free of charge.";
+	mes "My contracts run for 14 days of your time in the field, and I renew them whenever you like.";
+	.@cur = getmercinfo(1);	// the hired mercenary's class (0: none)
+	if (.@cur)
+		mes "Now with you: ^0055FF" + getmercinfo(2) + "^000000.";
+	next;
+	if (.@cur)
+		.@s = select("Renew the contract:Hire another mercenary:Dismiss the mercenary:Cancel");
+	else
+		.@s = select("Hire a mercenary:Cancel") * 2;	// 2: hire, 4: cancel
+	switch (.@s) {
+	case 1:	// renew: a fresh one of the same kind
+		.@class = .@cur;
+		break;
+	case 2:
+		.@menu$ = "";
+		for (.@t = 0; .@t < 4; .@t++)
+			.@menu$ += .@tname$[.@t] + ":";
+		.@t = select(.@menu$ + "Cancel") - 1;
+		if (.@t == 4)
+			close;
+		deletearray .@ids;
+		deletearray .@opt$;
+		.@n = 0;
+		if (.@t < 3) {
+			for (.@g = 0; .@g < 10; .@g++) {
+				.@lv = .@glv[.@t * 10 + .@g];
+				if (BaseLevel < .@lv - 5)
+					break;
+				.@ids[.@n] = .@tfirst[.@t] + .@g;
+				.@opt$[.@n] = callfunc("F_GetNumSuffix", .@g + 1) + " Grade (lv " + .@lv + ")";
+				.@n++;
+			}
+		} else {
+			for (.@i = 0; .@i < getarraysize(.@sid); .@i++) {
+				if (BaseLevel < .@slv[.@i] - 5)
+					continue;
+				.@ids[.@n] = .@sid[.@i];
+				.@opt$[.@n] = .@sname$[.@i] + " (lv " + .@slv[.@i] + ")";
+				.@n++;
+			}
+		}
+		if (!.@n) {
+			mes "[Mercenary Recruiter]";
+			mes "None of those would follow you yet: come back at base level " + (.@t < 3 ? .@glv[.@t * 10] : 33) + ".";
+			close;
+		}
+		.@opt$[.@n] = "Cancel";
+		.@k = select(implode(.@opt$, ":")) - 1;
+		if (.@k == .@n)
+			close;
+		.@class = .@ids[.@k];
+		break;
+	case 3:
+		mercenary_delete getcharid(0), 3;
+		mes "[Mercenary Recruiter]";
+		mes "Dismissed. Come back whenever you need a hand.";
+		close;
+	default:
+		close;
+	}
+	if (getmercinfo(1))
+		mercenary_delete getcharid(0), 3;	// type 3: no message, no Loyalty change
+	mercenary_create .@class, .@contract;	// made by the char server: it arrives a moment later
+	debugmes "PlayRO mercenary: " + strcharinfo(0) + " hired " + .@class;
+	mes "[Mercenary Recruiter]";
+	mes "Your mercenary is on the way. Good hunting!";
+	close;
+}
+
+// sr: registers with server_rules.txt (the client's capability handshake; docs/SERVER-MODS.md's ids)
+-	script	PRS_Mod_merc	-1,{
+	end;
+OnInit:
+	callfunc "F_PRS_Mod", "mercenary-recruiter", 1;
+	callfunc "F_PRS_Switch", "mercenary_recruiter", "Quality of life", "Mercenary Recruiter (free mercenaries)", "npc/custom/playro/mercenary_recruiter.txt";
+	end;
+}

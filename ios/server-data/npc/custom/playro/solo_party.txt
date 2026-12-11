@@ -1,0 +1,48 @@
+//===== PlayRO ================================================================
+//= Solo party content (pC-6). Server Settings > Gameplay > Party content: Solo
+//= ($PRS_solo_party 1; default Normal).
+//= - Our map server's instance_check_party counts a party of one as enough
+//=   (server script.cpp; the level limits still apply): Endless Tower,
+//=   Sealed Shrine, Orc's Memory, Nidhogg's Nest and the other instances that
+//=   ask for 2+ members let a party of one in.
+//= - A character with no party gets a party of one at login (and the GM at once
+//=   when the switch is turned on), so the party instances and the quests that
+//=   only ask for a party work alone. The Party Relay quest (6 members and a
+//=   guild) is not changed.
+//==============================================================================
+
+-	script	PlayRO_SoloParty	-1,{
+	end;
+
+OnPCLoginEvent:
+	if ($PRS_solo_party)
+		addtimer 1500, strnpcinfo(3) + "::OnSolo";	// once the character is in the map
+	end;
+OnSolo:
+	callfunc "F_PRS_SoloParty";
+	end;
+}
+
+// F_PRS_SoloParty: a party of one for the attached character when it has none
+function	script	F_PRS_SoloParty	{
+	if (getcharid(1))
+		return;
+	.@n$ = strcharinfo(0);
+	// no apostrophe: our SQLite char server does not take "iOSHero's party" (no party, no error)
+	.@pn$ = (getstrlen(.@n$) <= 17 ? .@n$ + " party" : .@n$);
+	.@r = party_create(.@pn$, getcharid(0));
+	if (.@r == -3)	// the name is taken: the character id
+		.@r = party_create("Party " + getcharid(0), getcharid(0));
+	debugmes "PlayRO solo party: " + .@n$ + " -> " + .@r;
+	if (.@r == 1)
+		dispbottom "Solo party content: you lead a party of one (" + .@pn$ + ").";
+	return;
+}
+
+// sr: registers with server_rules.txt (the client's capability handshake; docs/SERVER-MODS.md's ids)
+-	script	PRS_Mod_solo	-1,{
+	end;
+OnInit:
+	callfunc "F_PRS_ModCpp", "solo-party", 20261112;
+	end;
+}

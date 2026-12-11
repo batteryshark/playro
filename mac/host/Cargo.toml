@@ -1,0 +1,43 @@
+# PlayRO for macOS (mac/README.md): the Mac twin of ios/host and deck/host. One process runs rAthena's login/char/map
+# servers in-process (each a dylib from mac/servers/build-servers.sh, on its own thread) and nostalRE's client on the
+# main thread with the handheld profile on (the iOS UI, touch HUD, console scheme), as the iOS app and the Deck do.
+# The iOS host's portable modules (account, chars, compare, query, save_data) are used by path, as the Deck does.
+# Its own workspace; Cargo.lock starts as a copy of client/Cargo.lock so the same dependency versions build.
+[package]
+name = "playro-mac"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "PlayRO"
+path = "src/main.rs"
+
+[dependencies]
+# rs: Remember password in the Keychain (keychain.rs): the versions winit already uses
+core-foundation = "0.10"
+core-foundation-sys = "0.8"
+nostalre-client = { path = "../../client/client" }
+winit = "0.30"
+serde_json = "1.0"
+tracing = "0.1.41"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter"] }
+libc = "0.2"
+loose-names = { path = "../../ios/loose-names" }
+# controllers and their rumble (IOKit HID on macOS): Xbox, PlayStation, 8BitDo/MFi pads
+gilrs = "0.11"
+# d31: cloud save (ios/host/src/cloud_save.rs): HTTPS to the player's server, the save's sha256
+ureq = { version = "2.12", default-features = false, features = ["tls", "json"] }
+sha2 = "0.10"
+# pF2: the clock's 12/24-hour style (NSDateFormatter, ios/host/src/device.rs): the version winit already uses
+objc2 = "0.5.2"
+
+[workspace]
+
+[profile.release]
+debug = 1
+panic = "unwind"
+
+# as client/Cargo.toml: winit 0.30.12 vendored (patches apply only from the root workspace)
+[patch.crates-io]
+winit = { path = "../../client/vendor/winit" }

@@ -1,0 +1,73 @@
+//===== PlayRO ================================================================
+//= kb (d57n, docs/modern/bw.md): the bank without the trip to Rock Ridge.
+//= rAthena's bank (feature.banking, the account's #BANKVAULT) is opened by
+//= `openbank`, which stock data uses only at Rock Ridge's GC Bank clerk.
+//=   - Every Kafra's menu offers "Use the Bank" (npc/kafras/functions_kafras.txt,
+//=     PlayRO's server commit: shown while this file is loaded and the rule is on).
+//=   - The Kafra Storage Bell (pk's portable Kafra, kafra_porter.txt): the
+//=     client's menu tile "Bank" whispers `open` to NPC:PRS_Bank, which opens
+//=     the bank under the bell's own terms (the bell in the bag, not on a PvP
+//=     or WoE map, no monster after you).
+//= Rule kafra_bank (Quality of life, on), kept in $PRS_kafra_bank (-1 off): off,
+//= the Kafras leave the entry out and the bell's Bank refuses.
+//= Script only (stock commands): loads on any rAthena.
+//=
+//= The wire (dispbottom lines; the client takes PRS| lines out of chat):
+//=   whisper NPC:PRS_Bank  open  -> the bank opens (ZC_UI_OPEN 0), or PRS|k|b|<why>
+//==============================================================================
+
+-	script	PlayRO_Bank::PRS_Bank	-1,{
+	end;
+
+OnInit:
+	callfunc "F_PRS_Mod", "kafra-bank", 1;
+	callfunc "F_PRS_Rule", "kafra_bank", "Quality of life", "toggle", 1, 0, 1, "",
+		"Bank at every Kafra (and the Storage Bell)", "F_KB_RuleGet", "F_KB_RuleSet";
+	$@PRS_kafra_bank_loaded = 1;
+	debugmes "PlayRO kb: bank at the Kafras " + callfunc("F_KB_RuleGet", "kafra_bank");
+	end;
+
+OnWhisperGlobal:
+	if (@whispervar0$ != "open") {
+		dispbottom "PRS|k|b|unknown request";
+		end;
+	}
+	.@why$ = callfunc("F_KB_Bell");
+	if (.@why$ != "") {
+		dispbottom "PRS|k|b|" + .@why$;
+		debugmes "PlayRO kb: bank refused for " + strcharinfo(0) + " (" + .@why$ + ")";
+		end;
+	}
+	getmapxy(.@m$, .@x, .@y, BL_PC);
+	debugmes "PlayRO kb: bank opened by the bell for " + strcharinfo(0) + " on " + .@m$ + " " + .@x + "," + .@y;
+	openbank;
+	end;
+}
+
+// F_KB_RuleGet("kafra_bank"): 1 on (unset), 0 off ($PRS_kafra_bank -1)
+function	script	F_KB_RuleGet	{
+	return ($PRS_kafra_bank != -1);
+}
+
+// F_KB_RuleSet("kafra_bank", <value>): kept in $PRS_kafra_bank (off as -1; on, the default, deletes the row)
+function	script	F_KB_RuleSet	{
+	$PRS_kafra_bank = 0;	// DELETE the row (the default): the next line INSERTs, written at once
+	if (!getarg(1))
+		$PRS_kafra_bank = -1;
+	debugmes "PlayRO kb: kafra_bank " + getarg(1) + " (" + (playerattached() ? strcharinfo(0) : "server") + ")";
+	return;
+}
+
+// F_KB_Bell: "" or why the bell's Bank is refused for the attached player
+function	script	F_KB_Bell	{
+	if ($PRS_kafra_bank == -1)
+		return "The bank is closed: Server Rules > Quality of life > Bank at every Kafra is off";
+	if (!countitem(23648))
+		return "You need the Kafra Storage Bell (Kafra Porter Office, Prontera)";
+	getmapxy(.@m$, .@x, .@y, BL_PC);
+	if (getmapflag(.@m$, MF_PVP) || getmapflag(.@m$, MF_GVG) || getmapflag(.@m$, MF_GVG_CASTLE) || getmapflag(.@m$, MF_BATTLEGROUND))
+		return "Not on a PvP or WoE map";
+	if (getmapflag(.@m$, MF_NOBANK))
+		return "No bank on this map";
+	return callfunc("F_PK_Combat", .@m$, .@x, .@y);
+}

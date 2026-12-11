@@ -1,0 +1,1107 @@
+//===== PlayRO ================================================================
+//= Classic Payon (d48, TODO 27): the pre-revamp Payon town (payo2) and its
+//= palace, pub and inn interior (pa2_in01), switched on by the Keeper of
+//= Ages in Prontera (era_keeper.txt, d50; d48-d49: Server Settings > Era). Classic: every arrival on payon goes to
+//= payo2 instead (the fields' exits, the warper, Kafra teleports and save
+//= points, @go, a login there), by the server's map redirect (setmapredirect,
+//= our rAthena's pc_setpos): the four ways in arrive at payo2's own exits, any
+//= other arrival at the town centre. Current (the default): payo2 and
+//= pa2_in01 lead back to payon the same way (a save point there included).
+//= The switch applies at once: no server restart.
+//=
+//= Source: the rathena.org release "Old Payon 1.0" (Sotto's eAthena script
+//= 0.2 and the old map files, as released by gaga; not in this repo). Its maps go in
+//= data/era-maps (data/README.md) (every texture, model and sound they use is in our
+//= data.grf), its map cache in ios/server-data/db/import. Ported here:
+//=  - its warps (payo2's exits to pay_fild01, pay_fild08, pay_gld and
+//=    pay_arche, as current Payon's; pa2_in01's rooms), its mapflags as
+//=    current Payon's (npc/mapflag) and its townsfolk's dialogue, with fixes:
+//=    the Elder Chief's 10,000z gift dropped (the release calls it not
+//=    official), the Drunkard checks the purse, the guide's PC-key notice
+//=    dropped, the Falcon Master by HT_FALCON and the Hunter line, warps
+//=    after close2;
+//=  - its services as today's Payon NPCs (duplicate): the Kafra (saves in
+//=    payo2), refiners, dealers (today's goods), Granny, the Mystic Lady, the
+//=    headgear Young Man, the juice maker, Mr. Smile's helper, Talpiz (the
+//=    Blacksmith job quest), the Taekwon job master, guild flags; plus our
+//=    warper and healer.
+//=  - left out: the release's "Mysterious Man" in new Payon (the setting
+//=    replaces him; a pair of time-rift NPCs below lets a Classic player visit
+//=    today's Payon for its job quests and shops, and come back), pa2_in02
+//=    (the archer guild: cell for cell the same map as today's payon_in02,
+//=    which pay_arche still leads to, with today's Archer job change), and
+//=    its old job tests (Archer, Hunter) and duplicate shops in there.
+//==============================================================================
+
+// The setting: $PRS_era_payon (1 on), applied by the era registry (era_keeper.txt, d50: the Keeper of Ages in Prontera;
+// F_PRS_EraPayon still works and applies every era)
+
+// Time rift: Classic Payon <-> today's Payon (only while Classic is on: today's side is off otherwise) ------------------
+payo2,95,110,4	script	Mysterious Man#prc_old	4_M_SAGE_C,{
+	mes "[Mysterious Man]";
+	mes "Strange... this is the Payon of the old songs. Yet behind a thin fold of time lies the Payon of today, with its job masters and its shops.";
+	next;
+	mes "[Mysterious Man]";
+	mes "I can send you across. Leave it by any road and the forest will bring you back to this Payon.";
+	next;
+	if (select("Send me to today's Payon:Not now") == 2) {
+		mes "[Mysterious Man]";
+		mes "As you wish.";
+		close;
+	}
+	close2;
+	specialeffect2 EF_TELEPORTATION;
+	@playro_cross = 1;	// past the map redirect, once (pc_setpos)
+	warp "payon", 133, 58;
+	end;
+}
+
+payon,131,56,5	script	Mysterious Man#prc_today	4_M_SAGE_C,{
+	mes "[Mysterious Man]";
+	mes "You came through the fold of time. Shall I send you back to the old Payon?";
+	next;
+	if (select("Back to the old Payon:Not yet") == 2) {
+		mes "[Mysterious Man]";
+		mes "Take your time. Any road out of here leads back there anyway.";
+		close;
+	}
+	close2;
+	specialeffect2 EF_TELEPORTATION;
+	warp "payo2", 95, 106;
+	end;
+}
+
+// Warps (the release's) ----------------------------------------------------------------------------------------------
+payo2,17,151,0	warp	prcwarp00	1,1,pay_gld,370,149
+payo2,111,173,0	warp	prcwarp01	1,2,pa2_in01,15,68
+payo2,133,81,0	warp	prcwarp02	2,2,pa2_in01,134,171
+payo2,141,91,0	warp	prcwarp03	2,2,pa2_in01,98,173
+payo2,172,133,0	warp	prcwarp04	1,2,pa2_in01,163,108
+payo2,175,189,0	warp	prcwarp05	4,2,pay_arche,81,22
+payo2,189,69,0	warp	prcwarp06	2,4,pay_fild08,20,74
+payo2,22,174,0	warp	prcwarp07	2,1,pa2_in01,98,25
+payo2,30,176,0	warp	prcwarp08	2,1,pa2_in01,80,63
+payo2,38,174,0	warp	prcwarp09	2,1,pa2_in01,142,45
+payo2,68,173,0	warp	prcwarp10	1,2,pa2_in01,44,138
+payo2,90,167,0	warp	prcwarp11	2,1,pa2_in01,72,89
+payo2,90,25,0	warp	prcwarp12	5,3,pay_fild01,333,356
+pa2_in01,101,25,0	warp	prcwarp13	1,3,payo2,22,171
+pa2_in01,111,177,0	warp	prcwarp14	2,3,pa2_in01,129,177
+pa2_in01,113,107,0	warp	prcwarp15	1,2,pa2_in01,63,107
+pa2_in01,113,143,0	warp	prcwarp16	1,2,pa2_in01,63,145
+pa2_in01,113,77,0	warp	prcwarp17	1,2,pa2_in01,63,99
+pa2_in01,12,68,0	warp	prcwarp18	1,3,payo2,108,173
+pa2_in01,122,107,0	warp	prcwarp19	1,2,pa2_in01,80,107
+pa2_in01,122,77,0	warp	prcwarp20	1,2,pa2_in01,80,99
+pa2_in01,124,143,0	warp	prcwarp21	1,2,pa2_in01,80,145
+pa2_in01,126,177,0	warp	prcwarp22	2,3,pa2_in01,108,177
+pa2_in01,130,36,0	warp	prcwarp23	3,2,pa2_in01,70,72
+pa2_in01,134,168,0	warp	prcwarp24	3,1,payo2,129,81
+pa2_in01,143,179,0	warp	prcwarp25	1,3,pa2_in01,167,179
+pa2_in01,145,45,0	warp	prcwarp26	1,3,payo2,38,171
+pa2_in01,160,108,0	warp	prcwarp27	1,3,payo2,169,133
+pa2_in01,164,179,0	warp	prcwarp28	1,2,pa2_in01,140,179
+pa2_in01,167,74,0	warp	prcwarp29	1,2,pa2_in01,168,50
+pa2_in01,168,53,0	warp	prcwarp30	1,2,pa2_in01,167,77
+pa2_in01,170,100,0	warp	prcwarp31	1,2,pa2_in01,170,83
+pa2_in01,170,119,0	warp	prcwarp32	1,2,pa2_in01,170,136
+pa2_in01,170,132,0	warp	prcwarp33	1,2,pa2_in01,170,115
+pa2_in01,170,87,0	warp	prcwarp34	1,2,pa2_in01,170,104
+pa2_in01,22,26,0	warp	prcwarp35	3,2,pa2_in01,30,78
+pa2_in01,26,115,0	warp	prcwarp36	3,2,pa2_in01,30,129
+pa2_in01,26,164,0	warp	prcwarp37	3,2,pa2_in01,30,148
+pa2_in01,30,126,0	warp	prcwarp38	3,2,pa2_in01,26,112
+pa2_in01,30,151,0	warp	prcwarp39	3,2,pa2_in01,26,167
+pa2_in01,30,59,0	warp	prcwarp40	3,1,pa2_in01,52,32
+pa2_in01,30,81,0	warp	prcwarp41	3,2,pa2_in01,22,29
+pa2_in01,47,138,0	warp	prcwarp42	1,3,payo2,71,173
+pa2_in01,52,35,0	warp	prcwarp43	3,1,pa2_in01,30,62
+pa2_in01,60,107,0	warp	prcwarp44	1,2,pa2_in01,110,107
+pa2_in01,60,145,0	warp	prcwarp45	1,2,pa2_in01,110,143
+pa2_in01,60,170,0	warp	prcwarp46	3,1,pa2_in01,72,156
+pa2_in01,60,99,0	warp	prcwarp47	1,2,pa2_in01,110,77
+pa2_in01,70,52,0	warp	prcwarp48	3,2,pa2_in01,86,34
+pa2_in01,70,75,0	warp	prcwarp49	3,2,pa2_in01,130,39
+pa2_in01,72,121,0	warp	prcwarp50	3,1,pa2_in01,72,137
+pa2_in01,72,134,0	warp	prcwarp51	3,1,pa2_in01,72,118
+pa2_in01,72,159,0	warp	prcwarp52	3,1,pa2_in01,60,173
+pa2_in01,72,86,0	warp	prcwarp53	3,1,payo2,90,164
+pa2_in01,83,107,0	warp	prcwarp54	1,2,pa2_in01,125,107
+pa2_in01,83,145,0	warp	prcwarp55	1,2,pa2_in01,127,143
+pa2_in01,83,63,0	warp	prcwarp56	1,3,payo2,30,173
+pa2_in01,83,99,0	warp	prcwarp57	1,2,pa2_in01,124,77
+pa2_in01,86,37,0	warp	prcwarp58	3,2,pa2_in01,70,55
+pa2_in01,98,170,0	warp	prcwarp59	3,1,payo2,141,95
+
+// Mapflags: as today's Payon (npc/mapflag/*.txt) -------------------------------------------------------------------
+payo2	mapflag	town
+payo2	mapflag	pvp	off
+payo2	mapflag	nobranch
+payo2	mapflag	nopenalty
+payo2	mapflag	nightenabled
+payo2	mapflag	reset
+payo2	mapflag	restricted	7
+pa2_in01	mapflag	pvp	off
+pa2_in01	mapflag	nobranch
+pa2_in01	mapflag	nomemo
+pa2_in01	mapflag	nopenalty
+pa2_in01	mapflag	noteleport
+
+// Services: today's Payon NPCs where the release had them ----------------------------------------------------------
+payo2,99,116,4	script	Kafra Employee::kaf_payo2	113,{
+	cutin "kafra_05",2;
+	callfunc "F_KafSet";
+	mes "[Kafra Employee]";
+	mes "The Kafra Corporation";
+	mes "is always working to provide";
+	mes "you with convenient services.";
+	mes "How may I be of assistance?";
+	callfunc "F_Kafra",5,0,1,60,930;
+	savepoint "payo2",69,100,1,1;
+	callfunc "F_KafEnd",0,1,"in the city of Payon";
+}
+payo2,103,116,4	duplicate(Warper#prw)	Warper#prw_payo2	811
+payo2,103,112,4	duplicate(Healer#prh)	Healer#prh_payo2	95
+payo2,84,153,4	duplicate(SmileHelper)	Smile Assistance#payo2	92
+payo2,79,124,4	duplicate(Tool Dealer#Extended_Pay)	Tool Dealer#payo2	88
+payo2,142,104,4	shop	Pet Merchant#payo2	125,537:-1,643:-1,10013:-1,10014:-1
+payo2,151,39,4	duplicate(Talpiz#BLS)	Talpiz#payo2	59
+payo2,92,110,4	duplicate(PhoenixTKJobChange)	Phoenix#payo2	753
+pa2_in01,90,31,4	duplicate(Antonio)	Antonio#pa2	4_M_ORIENT01
+pa2_in01,84,26,4	duplicate(Begnahd)	Begnahd#pa2	88
+pa2_in01,81,31,4	duplicate(Hakhim)	Hakhim#pa2	88
+pa2_in01,125,51,4	duplicate(Weapon Dealer#pay)	Weapon Dealer#pa2	77
+pa2_in01,134,51,4	duplicate(Armor Dealer#pay)	Armor Dealer#pa2	76
+pa2_in01,103,107,4	duplicate(Granny)	Granny#pa2	103
+pa2_in01,103,78,4	duplicate(Mystic Lady)	Mystic Lady#pa2	76
+pa2_in01,123,41,2	duplicate(Young man#12)	Young man#pa2	89
+pa2_in01,174,113,2	duplicate(Marx Hansen#juice)	Marx Hansen#pa2	86
+
+// Guild flags (the Payon castles') ---------------------------------------------------------------------------------
+payo2,75,155,4	duplicate(InsideFlagsPA5)	Bamboo Grove Hill#prc	722
+payo2,82,155,4	duplicate(InsideFlagsPA2)	Scarlet Palace#prc	722
+payo2,89,155,4	duplicate(InsideFlagsPA1)	Bright Arbor#prc	722
+payo2,97,155,4	duplicate(InsideFlagsPA3)	Holy Shadow#prc	722
+payo2,103,155,4	duplicate(InsideFlagsPA4)	Sacred Altar#prc	722
+
+// The townsfolk (the release's dialogue) ---------------------------------------------------------------------------
+// payo2 people ----------------------------------------------------------------------------------------
+payo2,163,139,8	script	Lady#prc	77,{
+	mes "[Lady]";
+	mes "Did you know that in the past Payon was not as prosperous as it is now? Back then we had difficulty making a living for ourselves.";
+	emotion 0;
+	next;
+	mes "[Lady]";
+	mes "The towns people were so poor that they could not even afford to properly bury their deceased family members.";
+	mes "Because of this many people chose to simply place the dead corpses in the Cave near the village.";
+	next;
+	mes "[Lady]";
+	mes "Not only was this a terrible way to treat those that passed away but it would later prove to have grave consiquences for this town.";
+	next;
+	mes "[Lady]";
+	mes "You see, because they were not given a proper burrial, the dead were not able to leave this world and pass on to the other world.";
+	mes "Instead they became mindless zombies, wrethced souls that were forced to walk the earth for all eternity.";
+	next;
+	mes "[Lady]";
+	mes "Their rotten bodies filled with pain and suffering, yearned for the taste of human flesh.  Any living person who came near the cave would fall victim to these zombies.";
+	mes "In order to protect the village the Elder Chief founded the Archer Village to train young warriors who could fight the zombies.";
+	next;
+	mes "[Lady]";
+	mes "To this day the battle between the living and the undead still goes on.";
+	mes "It is a very tragic situation, for those zombies were at one time beloved members of the Payon community.";
+	close;
+}
+
+payo2,163,142,5	script	Jim's Mother#prc	78,{
+	mes "[Jim's Mother]";
+	mes "Oh boy there she goes again.  She is a confirmed gossip.  Please don't mistake her for being a typical Payon citizen.";
+	emotion 9;
+	next;
+	mes "[Jim's Mother]";
+	mes "Believe me, she's an exception.  Not all of us here in Payon have big mouths.  She gets too exited with fortune telling.";
+	next;
+	mes "[Jim's Mother]";
+	mes "Anyway, you look like a new face.  Are you new in town?";
+	next;
+	mes "[Jim's Mother]";
+	if(Sex == 0) goto L_Female;
+
+	L_Male:
+		mes "... Oh, you have broad shoulders ... tehehe! Will you go out with me? I'd like to make you a nice dinner...(bats eyelashes)";
+		emotion 30;
+		goto M_Menu;
+
+	L_Female:
+		mes "Tisk tisk tisk!  Girls these days just don't know how to dress properly.  Don't you think you should pay a little more attention to your apperance?";
+		emotion 9;
+		next;
+		mes "[Jim's Mother]";
+		mes "...(rolls eyes)... Hmmph!";
+		emotion 32;
+
+M_Menu:
+	next;
+	menu "ah em... fortune telling?",M_0,"... Good Bye.",M_End;
+
+	M_0:
+		mes "[Jim's Mother]";
+		mes "Oh yes, there is an extraordinary fortune teller here in town.  You can find her in the central palace.";
+		mes "The more money you pay her the more acurate your fortune will be told.";
+		next;
+		mes "[Jim's Mother]";
+		mes "I saw her recently and she told me that I would meet a handsome young man this month............";
+		if(sex == 1) mes ".......... tehehe. (winks at you)";
+		emotion 3;
+		close;
+	M_End:
+		mes "[Jim's Mother]";
+		mes "What? You have to go? Awwww...Why don't you stay and chit chat with me for a while...hmm? ...";
+		close;
+
+}
+
+payo2,166,140,3	script	Woman#prc	71,{
+	mes "[Woman]";
+	mes "Welcome to Payon.  You must have had a hard time getting through the thick forrest?  I hope you didn't run into too much trouble?";
+	next;
+	mes "[Woman]";
+	mes "I'm glad to see a new face around here.  You see the number of tourists has decreased drastically due to the enormous amount of monsters outside.";
+	next;
+	mes "[Woman]";
+	mes "Payon has become a very quite town because of this.  There's isn't much for the towns people to do nowadays.  As for myself I'm just chit-chatting with my friends.";
+	next;
+	mes "[Woman]";
+	mes "To be honest, things are getting tough because of those creatures... (sighs)...";
+	next;
+	mes "[Woman]";
+	if(Sex == 0) goto L_Female;
+
+	L_Male:
+		mes "Hmm... you look as strong as a Rocker! How many monsters have you killed?";
+		mes "Let me tell you about a place where you can go train and become even stronger.";
+		emotion 20;
+		goto qMes;
+	L_Female:
+		mes "Miss, how many monsters have you killed?";
+		mes "I know a very good place for you to go train and get good monster drops.";
+		emotion 20;
+
+	qMes:
+	next;
+    	mes "[Woman]";
+	mes "I know of a cave near Archer Village.  Just take the exit north of town and follow the path to your left.";
+    	mes "The cave is full of monsters and their spawn rate is very high.  Does it sound interesting to you?";
+M_Menu:
+	next;
+	menu "It sounds dangerous!!",M_0,"I'll need to be prepare myself.",M_1,"Lady, you have perrrrtty clothes...yuk yuk..~",M_2,"End conversation",M_End;
+
+	M_0:
+		mes "[Woman]";
+		mes "Oh don't be such a coward! It's just a simple cave filled with normal monsters.  Archer Village is near by so you shouldn't be worried~ hohoho~";
+		next;
+		mes "[Woman]";
+		mes "Of course... there are the zombies... and Munaks... and Bonguns... which can be VERY DEADLY.....";
+		emotion 20;
+		goto M_Menu;
+	M_1:
+		mes "[Woman]";
+		mes "No need to worry about prepapring yourself.  There is an excellent tool dealer in front of town where you can purchase the items you need.";
+		next;
+		mes "[Woman]";
+		mes "I know because he's my husban... oops... I mean an aquantence of mine... heh heh..";
+		emotion 4;
+		goto M_Menu;
+	M_2:
+		mes "[Woman]";
+		mes "Oh hohohoho! SO you noticed! This is what's in-style in Prontera these days! The women in this town don't know anything about fashion!";
+		emotion 5;
+		next;
+		mes "[Woman]";
+		mes "My husband buys me these clothes with the money he makes selling overpriced items to foolish young people... oh ho oh hoho...";
+		emotion 18;
+		goto M_Menu;
+	M_End:
+		close;
+
+}
+
+payo2,29,116,8	script	Young Man#1prc	88,{
+	mes "[Young Man]";
+	mes "I still remember the story my grandfather told me long ago about the Amulet that possessed an Evil Power within it.";
+	next;
+	mes "[Young Man]";
+	mes "According to the story the Amulet could raise the dead from their Graves!!";
+	mes "I am not sure if the story is true or not, but I wonder what would happen if I summoned my grandfather from his grave with it??...";
+	next;
+	mes "[Spooky Voice]";
+	mes "~~~~My child... do not even think of such a thing!!!~~~~~";
+	next;
+	mes "[Young Man]";
+	mes "Eeeeeeeeekkkkk?! Grampa? I-I-Is-Is t-t-th-that you?? ...";
+	emotion 16;
+	next;
+	mes "(you notice that his pants have become wet... eeeewwwwwwwwww!!!....)";
+	close;
+}
+
+payo2,92,164,3	script	Palace Guardsman#1prc	708,{
+	mes "[Place Guardsman]";
+	mes "Halt!";
+	next;
+	mes "[Palace Guardsman]";
+	mes "You are about to enter the Royal Palace, home of the Payon Royal Family.  You must be at your best behavior at all times while in the palace.";
+	next;
+	mes "[Palace Guardsman]";
+	mes "I will need to disarm you for the time being.  If you do not cooperate you will not be able to enter the Palace";
+	next;
+	close2;
+	warp "pa2_in01", 72, 89;
+	end;
+}
+
+payo2,87,164,3	script	Palace Guardsman#2prc	708,{
+	mes "[Place Guardsman]";
+	mes ".............";
+	close;
+
+}
+
+payo2,82,116,4	script	Guide#prc	708,{
+	cutin "pay_soldier",2;
+	mes "[Payon Soldier]";
+	mes "Welcome to Payon, the peacefull city hidden in the forest!.";
+	next;
+	mes "[Payon Soldier]";
+	mes "We are here to help you find your way.  Please feel free to speak to us anytime you need help.";
+M_Menu:
+	next;
+	menu "View Buildings",M_1, "Cancel",M_End;
+
+	M_1:
+		mes "[Payon Soldier]";
+		mes "Do you want me to leave indications on the Mini-Map?";
+		next;
+		menu "No Thanks",sM_1a,"Yes Please",sM_1b;
+
+		sM_1a:
+			set @COMPASS_CHECK,0;
+			goto L_Cont;
+
+		sM_1b:
+			set @COMPASS_CHECK,1;
+
+		L_Cont:
+		mes "[Payon Soldier]";
+		mes "Please choose a building to view.";
+		next;
+	sM_Menu:
+		menu 	"^FF0000Archer Guild^000000",M_1_1, "Armory",M_1_2, "Item Shop",M_1_3, "Inn",M_1_4, "Central Palace",M_1_5,
+			"Wipe all indications from mini-map.",M_1_6, "Cancel",M_End;
+
+		M_1_1:
+			mes "[Payon Soldier]";
+			mes "The 'Archer Guild' is located in Archer Village.  Go there if you want to be an archer.";
+			viewpoint 1,174,189,1,0xFF0000;
+			goto sL_Wipe;
+		M_1_2:
+			mes "[Payon Soldier]";
+			mes "The 'Armory' is located in the NorthWest corner of town.";
+			viewpoint 1,30,176,2,0xFF00FF;
+			goto sL_Wipe;
+		M_1_3:
+			mes "[Payon Soldier]";
+			mes "The 'Item Shop' is located in the Northwest corner of Archer Village.";
+			viewpoint 1,174,189,3,0xFF00FF;
+			goto sL_Wipe;
+		M_1_4:
+			mes "[Payon Soldier]";
+			mes "The 'Inn' is located in the Eastern part of town.";
+			viewpoint 1,139,93,4,0xFF00FF;
+			goto sL_Wipe;
+		M_1_5:
+			mes "[Payon Soldier]";
+			mes "The 'Central Palace' is the home of the Payon Royal Family.  Mind your manners when you enter the palace.";
+			viewpoint 1,89,166,5,0x00FF00;
+			goto sL_Wipe;
+		M_1_6:
+			set @COMPASS_CHECK, 2;
+
+		sL_Wipe:
+			if(@COMPASS_CHECK != 2) next;	// avoids a double 'next' when 'wipe indications' is chosen
+			if(@COMPASS_CHECK == 1) goto sM_Menu;
+			viewpoint 2,174,189,1,0xFF0000;
+			viewpoint 2,30,176,2,0xFF00FF;
+			viewpoint 2,174,189,3,0xFF00FF;
+			viewpoint 2,172,134,4,0xFF00FF;
+			viewpoint 2,89,166,5,0x00FF00;
+			if (@COMPASS_CHECK == 0) goto sM_Menu;
+			mes "[Payon Soldier]";
+			mes "All indications have been removed";
+			goto M_Menu;
+
+	M_End:
+		mes "[Payon Soldier]";
+		mes "Bon Voyage, Wanderer.";
+		cutin "pay_soldier",255;
+		close;
+}
+
+// pa2_in01: pub and inn -------------------------------------------------------------------------------
+pa2_in01,137,173,5	script	Inn Keeper#prc	78,{
+	.@room = rand(2);
+
+	mes "[Inn Keeper Sun Hee]";
+	mes "Welcome to the Inn.  It only cost 100z to spend the night.  In the morning your HP and SP will full again.  Would you like to spend the night?";
+	next;
+	menu "Sure",M_Yes,"No thanks",M_No;
+
+	M_Yes:
+		if(Zeny < 100) goto O_NeedZeny;
+		mes "[Inn Keeper Sun Hee]";
+		mes "Thank you and enjoy your stay here.";
+		next;
+		set Zeny,Zeny - 100;
+		percentheal 100,100;
+		if (.@room) goto O_R2;
+
+			close2;
+			warp "pa2_in01",176,170;
+			end;
+
+		O_R2:
+			close2;
+			warp "pa2_in01",167,170;
+			end;
+
+		O_NeedZeny:
+			mes "[Inn Keeper Sun Hee]";
+			mes "I'm sorry but you do not have enough zeny to stay here.";
+			close;
+
+	M_No:
+		close;
+}
+
+pa2_in01,101,174,5	script	Archer Joe#prc	59,{
+	mes "[Archer Joe]";
+	mes "Payon! What a wonderful place! Superb Bows! Excellent Archers!";
+	emotion 21;
+	next;
+	mes "[Archer Joe]";
+	mes "Hey you! Have you heard of our fame?";
+	next;
+	menu "Oh yeah...sure.....",M_0, "Err Sorry....",M_1, "um......",M_2;
+
+	M_0:
+		mes "[Archer Joe]";
+		mes "Haha, of course you have!!  Who wouldn't know about our world renown Archers and Bow makers.";
+		emotion 33;
+		next;
+		mes "[Archer Joe]";
+		mes "The arrows of Payon Archers never miss their targets! Even at great distances, Payon Archers strike their enemies with great precision!";
+		next;
+		menu "I take it you like this place?",sM_0, "Well, I gota go...",sM_1;
+
+		sM_0:
+			mes "[Archer Joe]";
+			mes "Yes! I love this place!  So much that I am devoting all of my time to research the entire history of Payon.";
+			mes "If you have any questions, please ask me!";
+			emotion 33;
+		ssM_Menu:
+			next;
+			menu 	"The people here wear very unique clothes...",ssM_0, "About the building in the middle of town?",ssM_1,
+				"Who's the drunk Over there?",ssM_2, "Talk to you later.",ssM_3;
+
+			ssM_0:
+				mes "[Archer Joe]";
+				mes "Yes, this is true.  Payon has been isolated from the outside world because of the thick forest that surrounds it.";
+				next;
+				mes "[Archer Joe]";
+				mes "Because of this, the people living here formed a very unique culture quite different from the ones on the rest of the continent.";
+				next;
+				mes "[Archer Joe]";
+				mes "The clothes that the towns people are wearing are the traditional garbs of Payon.  Why don't you try on an outfit? They're very comfortable!";
+				goto ssM_Menu;
+			ssM_1:
+				mes "[Archer Joe]";
+				mes "That building is the Central Palace of Payon.  It is home to the Royal Family.";
+				next;
+				mes "[Archer Joe]";
+				mes "In the past entrace to the palace was prohibited and only important dignitaries and freinds of the Royal Family could enter.";
+				next;
+				mes "[Archer Joe]";
+				mes "It is now open to the public but it is well gaurded and there are many restricitons on what you can do inside.";
+				next;
+				mes "[Archer Joe]";
+				mes "The Palace is very beautiful and you should definitely go take a look around.";
+				goto ssM_Menu;
+			ssM_2:
+				mes "[Archer Joe]";
+				mes "Oh! He is a notorious drunk.! Make sure not to buy him any drinks! You will regret it later!";
+				emotion 0;
+				goto ssM_Menu;
+			ssM_3:
+				mes "[Archer Joe]";
+				mes "Ok ! Catch you later! See ya!";
+				close;
+		sM_1:
+			mes "[Archer Joe]";
+			mes "Oh, ok.  Make sure to take a look at some of the Payon Archers in action.  You will be in aw of their exquisite skill!";
+			close;
+	M_1:
+		mes "[Archer Joe]";
+		mes "WHAT??? REALLY??? What a shame! How on earth could you not know about a GLORIOUS town like Payon!";
+		emotion 23;
+		next;
+		mes "[Archer Joe]";
+		mes "Take a look around town and see for yourself why Payon is so special!  Come back later and we can talk about why Payon Archers are so magnificent!";
+		close;
+	M_2:
+		mes "[Archer Joe]";
+		mes "What? What is it?  How come you don't answer..... Oh your probably just shy.  I understand.";
+		emotion 20;
+		close;
+}
+
+pa2_in01,95,181,3	script	Drunkard#prc	49,{
+	if(Class == Job_Archer) goto L_Archer;
+
+L_Other:
+	mes "[Drunkard]";
+	mes "Hey hey! I am wondering how Stupid archers who don't know how to aim at targets could drink alcohol....  Hahaha~!";
+	emotion 18;
+	next;
+	goto L_Cont;
+L_Archer:
+	mes "[Drunkard]";
+	mes "Yo!Yo!.. archer brother!... here'sh a toasht to your bowshtring pulling fingersszzz!";
+	emotion 2;
+	next;
+
+	L_Cont:
+	mes "[Drunkard]";
+	mes "Do you want to buy me a drink?";
+	next;
+	menu "Ok, just one...",M_0,"Nope, sorry buddy.",M_1,"WTF!!~ hell no~!",M_2;
+
+	M_0:
+		if (Zeny < 100) {
+			mes "[Drunkard]";
+			mes "Ehh? Yer pockets are emptier than my mug!...(hicup!)";
+			close;
+		}
+		mes "[Drunkard]";
+		if(Class != Job_Archer) mes "Thanksh!... shhtrangersszz are alwayssszz a generoushhh bunch!... archer guysh are penny pinchershh nowadayssszz!..(hicup!)";
+		if(Class == Job_Archer) mes "Thanksh brothaaa!... archerrrzzz are alwayssszz a generoushhh bunch!...(hicup!)";
+		emotion 15;
+		set Zeny, Zeny - 100;
+		next;
+		mes "[Drunkard]";
+		mes "Muhahahaha!  I washhn't like that when I wasshh young... back when I wasshh young... I used to fool around with girlssszzz!";
+		mes "One O themsszz a grannie in thisshh village now! She still actssszz young though and haaassh a taste for consmeticssss and stufffffff..(hicup!)";
+		next;
+		mes "[Drunkard]";
+		mes "~Gulp~Gulp~Man! This issszz great! Thanksh my man!... Thank you!... Muhahahahaha!...(hicup!)";
+		emotion 21;
+		close;
+	M_1:
+		mes "[Drunkard]";
+		mes "Umm, Ooookay. Fine by me...(hicup!)";
+		emotion 21;
+		close;
+	M_2:
+		mes "[Drunkard]";
+		mes "Blah!! Young people don't... know how... to respect their elders!";
+		mes "Fine! I won't beg you anymore!...... I won't! ...(hicup!)";
+		emotion 32;
+		close;
+
+}
+
+pa2_in01,104,182,2	script	Kelly#prc	80,{
+	mes "[Kelly]";
+	mes "People in this place seem to be busy all the time.  They come and go to be Archers or to buy arrows while I'm stuck in this smelly bar.";
+	next;
+	mes "[Kelly]";
+	mes "I feel so melancholy and bored.......";
+	emotion 28;
+	next;
+	mes "[Kelly]";
+	mes "I am sick and tired of noodle soup.  I have to constantly take showers to get rid of the smell.  Even then it still doesn't totally get rid of the smell..sigh... ";
+	next;
+	mes "[Kelly]";
+	mes "I wish there was a hot, sexy hunk, who would sweep me off my feet and take me away from a dump like this......";
+	next;
+	mes "[Kelly]";
+	mes "My grandma's a fortuneteller and she told me that I would have a bright and prosperous future!";
+	next;
+	mes "[Kelly]";
+	mes "But look at me, what's wrong!! I'm living a drab and dreary life!!  My life's such a mess...ugh!!!";
+	emotion 6;
+	next;
+	emotion 9;
+	next;
+	mes "[Kelly]";
+	mes "Oh...I'm sorry... I shouldn't be bothering you will all of my pathetic problems.  I feel so embarassed...";
+	mes "Lets just pretend I didn't say anything....";
+	emotion 4;
+	next;
+	mes "[Kelly]";
+	mes "So,how may I help you?";
+M_Menu:
+	next;
+	menu "Have you ever heard of Zombies?",M_0,"I want to have my fortune told.",M_1,"I need some booze..YEEAAAAHHH!!!",M_2,"I'll go now",M_End;
+
+	M_0:
+		mes "[Kelly]";
+		mes "Zombies are the walking dead.  You can easily spot them in this village.";
+		next;
+		mes "[Kelly]";
+		mes "It's rumored that they fear anything that is of a Holy nature.  That's why Archers prefer to use arrows made out of Holy metal or silver against Zombies.";
+		next;
+		mes "[Kelly]";
+		mes "Legend has it that the Elder Chief of this town used silver arrows against walking zombies that used to be his brethren, to release their souls and allow them to rest in peace.";
+		next;
+		mes "[Kelly]";
+ 		mes "It is believed that this is the only way for those who have become zombies to finally acheieve a peacefull existence beyond this earth.";
+		next;
+		mes "[Kelly]";
+		mes " I wish the Elder Chief could have put my grandfather's poor soul to rest....";
+		goto M_Menu;
+	M_1:
+		mes "[Kelly]";
+		mes "Oh! I have to tell you, my grandma is a really extraordinary person.";
+		mes "She doesn't come around here all that much anymore though...so you may be out a luck.";
+		emotion 5;
+		next;
+		mes "[Kelly]";
+		mes "At first, she lived in town with everyone else, but when the Elder Chief recognised her talent, he had her move into the Palace.";
+		mes "You'd better go to there if you want to see her.";
+		goto M_Menu;
+	M_2:
+		mes "[Kelly]";
+		mes "I'm so sorry but we're all sold out and we can't afford to prepare alchohol anymore due to hostile creatures out there.";
+		next;
+		mes "[Kelly]";
+		mes "The owner has a very strict rule of only providing drinks to the best customers.  So please come back at some other time.";
+		mes "Hopefully by then the monsters will have gone away.";
+		next;
+		mes "[Kelly]";
+		mes "Sorry for the inconvenience.";
+		emotion 17;
+		goto M_Menu;
+
+	M_End:
+		mes "[Kelly]";
+		mes " Have a nice day.";
+		mes " (Sob)... I wish I could lay in a bed of roses....";
+		emotion 28;
+		close;
+}
+
+pa2_in01,176,176,2	script	Archer Wolt#prc	88,{
+	mes "[Archer Wolt]";
+	mes "Archers should practice as much as they can, otherwise they can't become an expert like myself.";
+	next;
+	mes "[Archer Wolt]";
+	mes "You see I am constatly seeking a higher level of perfection as an archer...(blah blah blah blah)...I teach others to be like me...(blah blah blah blah)...";
+	next;
+	mes "[Archer Wolt]";
+	mes "...Oh...are you new here? Howdy!";
+	next;
+	mes "[Archer Wolt]";
+	mes "I am Wolt the Expert Archer. You can just call me Wolt.  Can I ask you something,... do you tend take it easy and waste alot of time?";
+	next;
+	menu "Well..no..I...",M_0,"..Um..well..I guess I do..but...",M_End;
+
+	M_0:
+		mes "[Archer Wolt]";
+		mes "Hmm... You don't? You are born to be an archer then.";
+		next;
+		mes "[Archer Wolt]";
+		mes "We Archers are constantly practicing and rarely have time to just sit around.  So we hate people who are not dilligent.";
+		next;
+		mes "[Archer Wolt]";
+		mes "Are you curious about HOW we practice?";
+		emotion 1;
+		next;
+		mes "[Archer Wolt]";
+		mes "From sunrise to sunset the Archers of Payon search the surrounding forest for monsters.";
+		next;
+		mes "[Archer Wolt]";
+		mes "With a bow in our hands and arrows on our back we fight dangerous monsters in order to train ourselves as well as to help keep Payon safe";
+		next;
+		mes "[Archer Wolt]";
+		mes "For us fighting monsters is a way of life...(blah blah blah)...I once saw the sun set on a river...(blah blah blah blah)...sometimes I feel pretty...(blah blah)...";
+	sM_Menu:
+		next;
+		menu "... Uh... so you must need great bows?",sM_0, "... Uh... what about rest and relaxation?",sM_1, "See ya.",M_End;
+
+		sM_0:
+			mes "[Archer Wolt]";
+			mes "....Well YES!! A well crafted Bow is essential to the success of an archer!";
+			emotion 5;
+			next;
+			mes "[Archer Wolt]";
+			mes "Bows constructed in Payon are the greatest bows you can find in Rune-Midgard! They are light yet, strong and very durable.";
+			emotion 21;
+			next;
+			mes "[Archer Wolt]";
+			mes "This is because they are made out of high quality wood found only in the Payon Forest!";
+			mes "My bow was made from a Walnut tree and will last for gererations to come.";
+			next;
+			mes "[Archer Wolt]";
+			mes "Unfortunatley many of the wonderfull trees in Payon forest have been affected by the evil force that has spread throughout Rune-Midgard and have turned into horrible creatures.";
+			next;
+			mes "[Archer Wolt]";
+			mes "It's a pitty to see such beatifull trees become tools of evil...";
+			next;
+			mes "[Archer Wolt]";
+			mes "Strange as it may sound, even as monsters the trees still provide high quality wood that can be used for bows.";
+			mes "Maybe the trees seek to help us fight the evils in the land?...";
+			next;
+			menu "I didn't realise the forest was so dangerous..",ssM_0, "(This guy talks to much)",M_End;
+
+			ssM_0:
+				mes "[Archer Wolt]";
+				mes "You know the monsters don't appear only in the forest.  Head west and you'll see a cave.";
+				mes "It is filled with terrible monsters that spawn without limit.";
+				next;
+				mes "[Archer Wolt]";
+				mes "That cave is the reason Archer Village was established by our Elder Chief.";
+				mes "We archers are responisble for protecting Payon from the monsters that come out of that cave.";
+			sssM_Menu:
+				next;
+				menu "Cave?!",sssM_0, "Elder Chief?",sssM_1, "Walk away",M_End;
+
+				sssM_0:
+					mes "[Archer Wolt]";
+					mes "The cave is filled with zombies and other undead and ghost creatures like Munaks and Bonguns.";
+					mes "They are very dangerous but the holy element works well against them.";
+					next;
+					mes "[Archer Wolt]";
+					mes "I've been told by the Elder Chief that in his day the monsters were even more fearsome.";
+					mes "The thought alone sends shivers down my spine.";
+					goto sssM_Menu;
+
+				sssM_1:
+					mes "[Archer Wolt]";
+					mes "The Elder Chief is such a great person... although he always scolds me because he says I talk too much.";
+					next;
+					mes "[Archer Wolt]";
+					mes "I don't think I talk all that much...I mean..(blah blah blah)...so I said to the guy...(blah blah blah blah blah).....";
+					next;
+					mes "[Archer Wolt]";
+					mes "... uh... anyways... back to the Chief...";
+					emotion 4;
+					next;
+					mes "[Archer Wolt]";
+					mes "In the past he bravely protected Payon with his Gakung Bow.  Now he is elderly, though he still worries about the safety of the town.";
+					mes "He resides in the Palace and has his own personal gaurd.  Only high level warriors are allowed to speak with him.";
+					goto sssM_Menu;
+
+		sM_1:
+			mes "[Archer Wolt]";
+			mes "It's is true that rest is important.  You do not want to over exert yourself from over training.  But too much rest can lead to laziness and accidents.";
+			next;
+			mes "[Archer Wolt]";
+			mes "Let me tell you a story about how I decided to take an extended rest after a long day of training.  I was dead tired and decided to take a nice hot bath.";
+			next;
+			mes "[Archer Wolt]";
+			mes "I was only supposed to stay in the bath for 15 minutes but water was warm and it felt so nice that I decided to stay a little longer.  I ended up falling asleep.";
+			next;
+			mes "[Archer Wolt]";
+			mes "Next thing I knew the fire that was heating the bath got out of controll and ended up burning down my entire house.";
+			next;
+			mes "[Archer Wolt]";
+			mes "Heh heh, I guess I was lucky since I made it out alive.  Since that accident I've been staying at the inn.";
+			emotion 4;
+			next;
+			mes "[Arhcer Wolt]";
+			mes "... Oh... I just remembered another story.  You see I was 5 and... (blah blah blah blah blah blah blah blah)........";
+			goto sM_Menu;
+
+	M_End:
+		mes "[Archer Wolt]";
+		mes "...... (blah blah blah)......";
+		close;
+}
+
+pa2_in01,164,165,2	script	Monster Scholar#prc	55,{
+	mes "[Monster Scholar Vuicokk]";
+	mes "Nice to meet you. I am Vuicokk a scholar in the monster research organization of Rune Midgard.";
+	mes "Do you have any question about the monsters of Rune Midgard?";
+M_Menu:
+	next;
+	menu "Why are you here?",M_0,"About Undead Monsters.",M_1,"Monster Research Organization?",M_2,"Good day",M_End;
+
+	M_0:
+		mes "[Monster Scholar Vuicokk]";
+		mes "Payon is surrounded by thick forests which are the natural breeding grounds for monsters.";
+		mes "This coupled with the moster filled cave near town, make Payon a monster hot spot.";
+		next;
+		mes "[Monster Scholar Vuicokk]";
+		mes "The cave itself has an especially high concentration of undead monsters making it a populare place for monster experts like myself.";
+		next;
+		mes "[Monster Scholar Vuicokk]";
+		mes "My personal objective here in Payon is to analayze the charateristics of the monsters that live here.";
+		goto M_Menu;
+	M_1:
+		mes "[Monster Scholar Vuicokk]";
+		mes "The remarkable thing about the Undead monsters of Payon is that many of them used to be citizens of Payon.";
+		next;
+		mes "[Monster Scholar Vuicokk]";
+		mes "Now they are but lost, tortured, souls seeking release from their painful existence....";
+		next;
+		mes "[Monster Scholar Vuicokk]";
+		mes "Undead monsters are of a totaly different classification then the other monsters because of the fact that they used to be humans.";
+		next;
+		mes "[Monster Scholar Vuicokk]";
+		mes "It is for this reason that the King of Rune Midgard has a great deal of interest in our research on Undead monsters. ";
+		next;
+		mes "[Monster Scholar Vuicokk]";
+		mes "To know that they used to be citizens of his kingdom is very troubling to him.....";
+		next;
+		mes "[Monster Scholar Vuicokk]";
+		mes "His Majesty Tristram the 3rd has mandated that we do all we can to find a way to remove the undead from this world.";
+		next;
+		mes "[Monster Scholar Vuicokk]";
+		mes "In order to do that we must put an end to the source of the problem.  I have tremendous faith that we can succeed in doing so.";
+		goto M_Menu;
+	M_2:
+		mes "[Monster Scholar Vuicokk]";
+		mes "The Monster Research Organization was formed to find ways to counteract the sudden and rapid growth of monsters in Rune Midgard.";
+		next;
+		mes "[Monster Scholar Vuicokk]";
+		mes "Talented scientest from all over the land have been called forth to participate in this research.";
+		next;
+		mes "[Monster Scholar Vuicokk]";
+		mes "Of course this work is not as easy as one might expect.  We are constantly risking our lives when we go out into the field.";
+		next;
+		mes "[Monster Scholar Vuicokk]";
+		mes "There have already been countless injuries and fatalities suffered by the reaserch team.";
+		next;
+		mes "[Monster Scholar Vuicokk]";
+		mes "However NOTHING can stop us!  We will continue to perservere for the bennifit of the people of RUNE MIDGARD!!!";
+		emotion 0;
+		next;
+		mes "[Monster Scholar Vuicokk]";
+		mes "... Eh em... please excuse my emotional outburst... I am very passionate about this work.....";
+		mes "Anyway if you happen to meet other scholars like myself, please treat them kindly.";
+		goto M_Menu;
+	M_End:
+		mes "[Monster Scholar Vuicokk]";
+		mes "Have a nice day.";
+		close;
+}
+
+// pa2_in01: palace ------------------------------------------------------------------------------------
+pa2_in01,69,90,4	script	Palace Guardsman#3prc	708,{
+	mes "[Place Guardsman]";
+	mes "What brings you here?";
+	emotion 1;
+	next;
+	mes "[Palace Guardsman]";
+	mes "I can see that you are not from around here.  I suggest that you behave yourself while you are here.";
+	mes "We will not tolerate any direspectfull or abberant behavior.";
+	close;
+}
+
+pa2_in01,70,154,4	script	Palace Guardsman#4prc	708,{
+	mes "[Palace Guardsman]";
+	mes ".............";
+	close;
+}
+
+pa2_in01,73,154,4	script	Palace Guardsman#5prc	708,{
+	mes "[Palace Guardsman]";
+	mes ".............";
+	close;
+}
+
+pa2_in01,79,147,2	script	Chief's Guard#prc	708,{
+	mes "[Elder Chief's Guard]";
+	if(BaseLevel < 30) goto Less30;
+	mes "I see that you are a well trained warrior.  You may have the privalege of speaking with the Elder Chief.  But remember to be respectfull to him at all times!!!";
+	next;
+	mes "[Elder Chief's Guard]";
+	mes "If NOT......(cracks his nuckles)....!!!";
+	emotion 29;
+	next;
+	close2;
+	warp "pa2_in01", 129, 143;
+	end;
+
+	Less30:
+		mes "Halt.  Only mighty warriors are worthy to speak face to face with the Elder Chief.  You still need to train more";
+		next;
+		mes "[Elder Chief's Guard]";
+		mes "Please leave";
+		close;
+}
+
+pa2_in01,137,143,2	script	Elder Chief#prc	120,{
+	mes "[Elder Chief]";
+	mes "Ah, hello there.  I am the Elder Chief of Payon.  It's been such a long time since I talked to a young and might warrior such as yourself.";
+M_Menu:
+	next;
+	if((@talked_1 + @talked_2 + @talked_3 + @talked_4 + @talked_5) == 5) goto GetBonus;
+	menu "About Payon.",Payon,"Where did the guards come from?",Guards,"About the cave.",Cave,"What about Archers?",Archer,"What about Hunters?",Hunter;
+
+	Payon:
+		set @talked_1,1;
+		mes "[Elder Chief]";
+		mes "Payon is the city of highlanders who have been self-supporting and self-sufficient for hundreds of years.";
+		mes "Although our ancestors were not good at farming, they found other ways to support themselves.";
+		next;
+		mes "[Elder Chief]";
+		mes "The Payon people, including  the women, have learned how hunt and how to protect ourselves from danger.";
+		next;
+		mes "[Elder Chief]";
+		mes "I've heard that for others, fields or dungeons filled with monsters are things to be feard.  But for us, battling monsters is a daily part of our lives.";
+		next;
+		mes "[Elder Chief]";
+		mes "That's why his majesty Tristram the 3rd expects us to teach young people how to effectively fight against evil creatures.";
+		goto M_Menu;
+
+	Guards:
+		set @talked_2,1;
+		mes "[Elder Chief]";
+		mes "When I was young Prontera sent civil servants to our town.  Royal troops, Kafra Ladies, Officers, etc.";
+		next;
+		mes "[Elder Chief]";
+		mes "At first we refused their help because of our long standing history of self sufficiecy.";
+		mes "However they have proven to be a great asset in attracting foregin trade with other countries.";
+		next;
+		mes "[Elder Chief]";
+		mes "Now young people from outside Payon come here to live and make themselves a part of the Payon community......";
+		mes "I would have never imagined this when I was young. Heh heh...";
+		next;
+		mes "[Elder Chief]";
+		mes "I am very pleased to see them.  Even though they come from other places, they seem to genuinly love Payon.";
+		goto M_Menu;
+
+	Cave:
+		set @talked_3,1;
+		mes "[Elder Chief]";
+		mes "The Cave to the north, in Archer Village, is a place I used to train in when I was younger.";
+		next;
+		mes "[Elder Chief]";
+		mes "There were evil creatures that dwelled in that cave that I had never seen before.";
+		mes "Their re-spawn rate was incredible, It seemed as if they were never ending.";
+		next;
+		mes "[Elder Cheif]";
+		mes "The monsters that now live in the cave are of a different type than before and they are also weaker than the ones I used to fight.";
+		next;
+		mes "[Elder Chief]";
+		mes "Do you know about the Lasting grudge that comes out of the cave?";
+		mes "It is caused by the dead who never came back after going inside the cave to protect this village.";
+		next;
+		mes "[Elder Chief]";
+		mes "The dead walk this earth unleashing the anger they were not able to release before their death.";
+		mes "Countless innocents fall victim to these tortured souls everyday.";
+		next;
+		mes "[Elder Chief]";
+		mes "I can no longer do anything to help these lost souls... nor can I do anything to help the living for that matter........";
+		mes "I am simply too old now... just too old..........";
+		next;
+		mes "[Elder Chief]";
+		mes ".........(sigh)..........";
+		goto M_Menu;
+
+	Archer:
+		set @talked_4,1;
+		mes "[Elder Chief]";
+		mes "The huge forest that surrounds Payon provides a plentifull source of wood for our town.";
+		mes "Because of all of this wood it is only natural that bow making and archery have become an important part of our society.";
+		next;
+		mes "[Elder Chief]";
+		mes "The forest is also an exellent environment for archers to fight in.  Archers are ranged attackers and can be vulnerable to close quarters combat.";
+		mes "The trees allow the archers to stay hidden from their enemies and makes it hard for would be foes to reach them.";
+		next;
+		goto M_Menu;
+
+	Hunter:
+		set @talked_5,1;
+		mes "[Elder Chief]";
+		mes "With the introduction of foregin cultures into Payon came the adoption of the fighting techniques of those cultures.";
+		mes "Explosive compounds and other technologies dramatically changed the way the people of Payon did battle..";
+		next;
+		mes "[Elder Chief]";
+		mes "The use of Trapping Skills rose out of the mixture of fighting techniques allowing those who used them to capture monsters with never before seen ease.";
+		mes "Those who practiced these Trapping Skills were given the name of Hunter by a previous Elder Chief.";
+		next;
+		mes "[Elder Chief]";
+		mes "Even though it was extremely populare to be a Hunter at first, Trapping Skills proved to be very dangerous so young people are often instructed to avoid learning them.";
+		next;
+		mes "[Elder Chief]";
+		mes "Only those with superior skills and the right qualities are able to train as Hunters";
+		goto M_Menu;
+
+	GetBonus:
+		mes "[Elder Chief]";
+		mes "...(yaaaawwwwwwwwwnnnnnnnn)....";
+		next;
+		mes "[Elder Chief]";
+		mes "I'm getting tired.  I'd better take a nap.  Elderly people such as myself need to rest frequently.  We don't have the energy that you young ones do.  Haha";
+		next;
+		mes "[Elder Chief]";
+		mes "Well then, take care of yourself.";
+		set @talked_1,0; set @talked_2,0; set @talked_3,0; set @talked_4,0; set @talked_5,0;
+		close2;
+		warp "pa2_in01", 72, 153;
+		end;
+}
+
+// pa2_in01: Falcon Master -----------------------------------------------------------------------------
+pa2_in01,131,77,4	script	Falcon Master#prc	59,{
+	mes "[Falcon Master]";
+	mes "Hellooooo, I am the Falcon Master.";
+	next;
+	menu "Speak with him",M_0, "Politely back away",M_End;
+
+	M_0:
+		mes "[Falcon Master]";
+		mes "I can train a Falcon for you, but you need to be a Hunter and have mastered the ^5555FF'Falcon Taming' skill^000000.";
+		next;
+		menu "Ok",sM_0, "No thanks",M_End;
+
+		sM_0:
+			if ((eaclass() & EAJ_HUNTER) != EAJ_HUNTER) goto sL_NotHunter;
+
+			if(checkfalcon() != 0) goto sL_GotFalc;
+			if (getskilllv("HT_FALCON") == 0) goto sL_NoSkill;
+			if (checkwug() || ismounting()) goto sL_GotFalc;
+			mes "[Falcon Master]";
+			mes "It looks like you meet all the requirements to handle a Falcon.  Here you are";
+			setfalcon;
+			next;
+			mes "[Falcon Master]";
+			mes "Please take very good care of it.  It will prove to be a valuble companion.";
+			close;
+
+			sL_NotHunter:
+				mes "[Falcon Master]";
+				mes "As I said, Falcons can only be given to Hunters.  Falcons are very picky about who they travel with you know.";
+				close;
+			sL_GotFalc:
+				mes "[Falcon Master]";
+				mes "You can only have 1 Falcon at a time.";
+				close;
+			sL_NoSkill:
+				mes "[Falcon Master]";
+				mes "I'm sorry but you do not have the Falcon Taming skill.  Please come back when you have learned it.";
+				close;
+	M_End:
+		mes "[Falcon Master]";
+		mes "Have a nice day.";
+		close;
+}
+
+// sr: registers with server_rules.txt (the client's capability handshake; docs/SERVER-MODS.md's ids)
+-	script	PRS_Mod_payon2	-1,{
+	end;
+OnInit:
+	callfunc "F_PRS_ModCpp", "era-payon", 20261112;
+	end;
+}

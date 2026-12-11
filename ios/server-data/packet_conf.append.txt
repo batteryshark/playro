@@ -1,0 +1,5 @@
+
+// nostalRE (d29): every connection is the app's own, on 127.0.0.1. rAthena's flood guard (5 connections in 3 s
+// blocks the address for 10 minutes) took the servers' own links back after a resume: the map server reconnecting
+// to the char server and the game's quiet relogin together counted as an attack, and nothing could log in again
+enable_ip_rules: no

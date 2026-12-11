@@ -1,0 +1,4 @@
+# the toolchain client pins (its rust-toolchain.toml), with the iOS targets
+[toolchain]
+channel = "1.97.1"
+targets = ["aarch64-apple-ios-sim", "aarch64-apple-ios"]

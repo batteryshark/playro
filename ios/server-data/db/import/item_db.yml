@@ -1,0 +1,94 @@
+# PlayRO ws (d57h): the Wing Smith's wings (npc/custom/playro/wing_smith.txt) with real bonuses.
+# Read after db/re/item_db_*.yml (db/item_db.yml's Footer imports db/import/item_db.yml); an entry with an Id that
+# exists already changes only the fields it names (itemdb.cpp parseBodyNode), so each wing keeps its name, look
+# (View, the garment sprite) and Costume_Garment slot, and gains a Script. rAthena runs the scripts of every equipped
+# slot, costume slots included (status_calc_pc), so the wings count while a real garment is worn too.
+# Packed by ios/scripts/package.sh, mac/build.sh and deck/build-deck.sh into the bundle's db/import/item_db.yml.
+
+Header:
+  Type: ITEM_DB
+  Version: 3
+
+Body:
+  # Tier 1 (early): Blue Wings of Fairy, Archangel Wing
+  - Id: 20511
+    Script: |
+      bonus bAgi,1;
+      bonus bDex,1;
+      bonus bFlee,5;
+  - Id: 20500
+    Script: |
+      bonus bVit,1;
+      bonus bInt,1;
+      bonus bMaxHP,200;
+      bonus bMaxSP,30;
+  # Tier 2 (mid): Little Devil Wings, Raphael's Wings (every job: the stock entry leaves out the Novice)
+  - Id: 20502
+    Script: |
+      bonus bStr,1;
+      bonus bLuk,2;
+      bonus bCritical,5;
+  - Id: 20579
+    Jobs:
+      All: true
+    Script: |
+      bonus bVit,2;
+      bonus bMaxHPrate,5;
+      bonus bHealPower,10;
+      bonus bHPrecovRate,20;
+  # Tier 3 (late): Raguel's, Uriel's, Gabriel's, Michael's Wings
+  - Id: 20578
+    Script: |
+      bonus bAgi,2;
+      bonus bDex,2;
+      bonus bAspdRate,3;
+      bonus bLongAtkRate,5;
+  - Id: 20509
+    Script: |
+      bonus bStr,1;
+      bonus bInt,1;
+      bonus2 bMagicAtkEle,Ele_Fire,10;
+      bonus2 bSubEle,Ele_Fire,10;
+      bonus3 bAutoSpell,"MG_FIREBOLT",3,30;
+  - Id: 20530
+    Script: |
+      bonus bInt,3;
+      bonus bMatk,15;
+      bonus bHealPower,5;
+      bonus bVariableCastrate,-5;
+  - Id: 20516
+    Script: |
+      bonus bStr,3;
+      bonus bBaseAtk,15;
+      bonus2 bAddRace,RC_Demon,5;
+      bonus2 bAddRace,RC_Undead,5;
+  # Tier 4 (end game): Valkyrie Wings (its hat effect kept), Wings of Light and Darkness (the client draws a ground
+  # aura under whoever wears its look, garment view 20)
+  - Id: 20571
+    Script: |
+      bonus bAllStats,2;
+      bonus bBaseAtk,10;
+      bonus bMatk,10;
+      bonus bMaxHPrate,5;
+      hateffect HAT_EF_C_VALKYRIE_WING,true;
+  - Id: 20587
+    Script: |
+      bonus bAllStats,3;
+      bonus bBaseAtk,20;
+      bonus bMatk,20;
+      bonus bMaxHPrate,5;
+      bonus bMaxSPrate,5;
+  # PlayRO pk (d57l): kRO's Ragnarok Zero bells, unscripted in stock rAthena ("TODO dynamic npc"), earned at the
+  # Kafra Porter Office (npc/custom/playro/kafra_porter.txt). Never used up (NoConsume); their stock trade flags kept.
+  # Kafra Storage Bell: the account's Kafra storage, out of combat
+  - Id: 23648
+    Flags:
+      NoConsume: true
+    Script: |
+      callfunc "F_PK_Storage";
+  # Tool Dealer Bell: the porter who sells the bag's junk (the client sends it)
+  - Id: 23647
+    Flags:
+      NoConsume: true
+    Script: |
+      callfunc "F_PK_PorterBell";

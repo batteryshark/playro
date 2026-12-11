@@ -1,0 +1,4 @@
+# the toolchain client pins (its rust-toolchain.toml), Linux x86_64 (built in linux/Dockerfile's image)
+[toolchain]
+channel = "1.97.1"
+targets = ["x86_64-unknown-linux-gnu"]

@@ -1,0 +1,44 @@
+# PlayRO for Android (docs/modern/and.md): the Android twin of ios/host, deck/host and mac/host. One process runs
+# rAthena's login/char/map servers in-process (each an ELF .so from android/servers/build-servers.sh, on its own
+# thread) and nostalRE's client on the NativeActivity's game thread with the handheld profile on (the iOS UI, touch
+# HUD, console scheme). Built as libplayro.so: android/app's PlayROActivity (a NativeActivity) loads it and enters
+# at android_main. The iOS host's portable modules (account, chars, compare, query, save_data, cloud_save...) are
+# used by path, as the Deck and the Mac do. Cargo.lock starts as a copy of mac/host's.
+[package]
+name = "playro-android"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+name = "playro"
+path = "src/lib.rs"
+crate-type = ["cdylib"]
+
+[dependencies]
+# its own android_main (here): upstream's (feature android-entry) off
+nostalre-client = { path = "../../client/client", default-features = false }
+winit = { version = "0.30", features = ["android-native-activity"] }
+serde_json = "1.0"
+tracing = "0.1.41"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter"] }
+libc = "0.2"
+loose-names = { path = "../../ios/loose-names" }
+# d31: cloud save (ios/host/src/cloud_save.rs): Off unless set up in Settings
+ureq = { version = "2.12", default-features = false, features = ["tls", "json"] }
+sha2 = "0.10"
+# the APK's assets/payload.tar (server data, HUD art, English and extra data) unpacked into the app's storage
+tar = { version = "0.4", default-features = false }
+# PlayROActivity's vibrate / safeInsets (JNI), the versions cpal and android-activity already use
+jni = "0.21"
+ndk-context = "0.1"
+
+[workspace]
+
+[profile.release]
+debug = 1
+panic = "unwind"
+
+# as client/Cargo.toml: winit 0.30.12 vendored (patches apply only from the root workspace)
+[patch.crates-io]
+winit = { path = "../../client/vendor/winit" }

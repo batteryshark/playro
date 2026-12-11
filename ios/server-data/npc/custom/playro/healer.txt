@@ -1,0 +1,92 @@
+//===== PlayRO ================================================================
+//= Healer (d42): rAthena's stock npc/custom/healer.txt (Euphy, 1.1) with the
+//= buffs on (sprite 4_F_SISTER; stock 909 is a Poring in kRO's table): free full HP/SP, Increase AGI 10 and Blessing 10 (4 minutes), no
+//= delay. One beside each town's warper (warper.txt): stock positions, moved
+//= where another NPC stands on or next to the cell; Lasagna and the novice
+//= Izlude copies added.
+//==============================================================================
+
+-	script	Healer#prh	-1,{
+
+	.@Price = 0;	// Zeny required for heal
+	.@Buffs = 1;	// Also buff players? (1: yes / 0: no)
+	.@Delay = 0;	// Heal delay, in seconds
+
+	if (@HD > gettimetick(2))
+		end;
+	if (.@Price) {
+		message strcharinfo(0), "Healing costs " + callfunc("F_InsertComma",.@Price) + " Zeny.";
+		if (Zeny < .@Price)
+			end;
+		if (select("^0055FFHeal^000000:^777777Cancel^000000") == 2)
+			end;
+		Zeny -= .@Price;
+	}
+	specialeffect2 EF_HEAL2;
+	percentheal 100,100;
+	if (.@Buffs) {
+		specialeffect2 EF_INCAGILITY;
+		sc_start SC_INCREASEAGI,240000,10;
+		specialeffect2 EF_BLESSING;
+		sc_start SC_BLESSING,240000,10;
+	}
+	if (.@Delay)
+		@HD = gettimetick(2) + .@Delay;
+	end;
+}
+
+// Duplicates (moved from stock: lighthalzen, morocc, payon, prontera, veins)
+//============================================================
+alberta,25,240,6	duplicate(Healer#prh)	Healer#prh_alb	95
+aldebaran,135,118,6	duplicate(Healer#prh)	Healer#prh_alde	95
+amatsu,200,79,4	duplicate(Healer#prh)	Healer#prh_ama	95
+ayothaya,207,169,6	duplicate(Healer#prh)	Healer#prh_ayo	95
+comodo,184,158,6	duplicate(Healer#prh)	Healer#prh_com	95
+einbech,57,36,6	duplicate(Healer#prh)	Healer#prh_einbe	95
+einbroch,57,202,6	duplicate(Healer#prh)	Healer#prh_einbr	95
+geffen,115,72,6	duplicate(Healer#prh)	Healer#prh_gef	95
+gonryun,156,122,6	duplicate(Healer#prh)	Healer#prh_gon	95
+hugel,89,150,6	duplicate(Healer#prh)	Healer#prh_hug	95
+izlude,121,150,6	duplicate(Healer#prh)	Healer#prh_izl	95
+izlude_a,121,150,6	duplicate(Healer#prh)	Healer#prh_izl_a	95
+izlude_b,121,150,6	duplicate(Healer#prh)	Healer#prh_izl_b	95
+izlude_c,121,150,6	duplicate(Healer#prh)	Healer#prh_izl_c	95
+izlude_d,121,150,6	duplicate(Healer#prh)	Healer#prh_izl_d	95
+jawaii,250,139,4	duplicate(Healer#prh)	Healer#prh_jaw	95
+lighthalzen,150,102,6	duplicate(Healer#prh)	Healer#prh_lhz	95
+louyang,226,103,4	duplicate(Healer#prh)	Healer#prh_lou	95
+manuk,272,144,6	duplicate(Healer#prh)	Healer#prh_man	95
+mid_camp,203,289,6	duplicate(Healer#prh)	Healer#prh_mid	95
+moc_ruins,72,164,4	duplicate(Healer#prh)	Healer#prh_moc	95
+morocc,154,95,6	duplicate(Healer#prh)	Healer#prh_mor	95
+moscovia,220,191,4	duplicate(Healer#prh)	Healer#prh_mos	95
+niflheim,212,182,5	duplicate(Healer#prh)	Healer#prh_nif	95
+payon,182,110,4	duplicate(Healer#prh)	Healer#prh_pay	95
+prontera,157,192,4	duplicate(Healer#prh)	Healer#prh_prt	95
+rachel,125,116,6	duplicate(Healer#prh)	Healer#prh_rac	95
+splendide,201,153,4	duplicate(Healer#prh)	Healer#prh_spl	95
+thor_camp,249,74,4	duplicate(Healer#prh)	Healer#prh_thor	95
+umbala,105,148,3	duplicate(Healer#prh)	Healer#prh_umb	95
+veins,219,120,4	duplicate(Healer#prh)	Healer#prh_ve	95
+xmas,143,136,4	duplicate(Healer#prh)	Healer#prh_xmas	95
+yuno,164,45,4	duplicate(Healer#prh)	Healer#prh_yuno	95
+
+// Duplicates (Renewal towns)
+//============================================================
+brasilis,194,221,6	duplicate(Healer#prh)	Healer#prh_bra	95
+dewata,195,187,4	duplicate(Healer#prh)	Healer#prh_dew	95
+dicastes01,201,194,4	duplicate(Healer#prh)	Healer#prh_dic	95
+ecl_in01,45,60,4	duplicate(Healer#prh)	Healer#prh_ecl	95
+lasagna,193,187,4	duplicate(Healer#prh)	Healer#prh_las	95
+malangdo,132,114,6	duplicate(Healer#prh)	Healer#prh_mal	95
+malaya,227,204,6	duplicate(Healer#prh)	Healer#prh_ma	95
+mora,55,152,4	duplicate(Healer#prh)	Healer#prh_mora	95
+
+// sr: registers with server_rules.txt (the client's capability handshake; docs/SERVER-MODS.md's ids)
+-	script	PRS_Mod_healer	-1,{
+	end;
+OnInit:
+	callfunc "F_PRS_Mod", "healer", 1;
+	callfunc "F_PRS_Switch", "healer", "Quality of life", "Healers (free heal and buffs)", "npc/custom/playro/healer.txt";
+	end;
+}

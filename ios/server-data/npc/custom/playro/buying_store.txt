@@ -1,0 +1,95 @@
+//===== PlayRO ================================================================
+//= Bulk Buyer Clerk (bs): the buying store's licenses in Prontera, beside the
+//= Job Master and the warper, so a solo player need not find rAthena's two
+//= stock NPCs (npc/merchants/buying_shops.txt: Mr. Hugh in alberta_in for
+//= Merchants, Mr. Jass in que_job01 for the others; both stay as they are).
+//= Same terms as theirs:
+//= - Merchant classes with Vending: register once (10,000 z) for the skill
+//=   Open Buying Store (ALL_BUYING_STORE) and 5 Bulk Buyer Shop Licenses
+//=   (6377, one used each time the store opens); then licenses at 200 z each.
+//= - Everyone else: Shabby Purchase Street Stall Licenses (12548, used from the
+//=   bag: a two-item buying store without the skill) at 500 z each.
+//==============================================================================
+
+prontera,165,192,4	script	Bulk Buyer Clerk#playro	59,{
+	.@merchant = (BaseClass == Job_Merchant && getskilllv("MC_VENDING") >= 1);
+	.@skill = getskilllv("ALL_BUYING_STORE");
+	mes "[Bulk Buyer Clerk]";
+	mes "A buying store buys items in bulk from other players: you say what you want, how many, and what you pay.";
+	if (.@skill)
+		mes "You know Open Buying Store: each store you open uses one ^0000FFBulk Buyer Shop License^000000.";
+	else if (.@merchant)
+		mes "Merchants register with the guild once, then use a ^0000FFBulk Buyer Shop License^000000 each time.";
+	else
+		mes "Without the Merchants' training, a ^0000FFShabby Purchase Street Stall License^000000 opens a small store.";
+	next;
+	if (.@skill)
+		.@offer$ = "Bulk Buyer Shop Licenses (200 z)";
+	else if (.@merchant)
+		.@offer$ = "Register (10,000 z)";
+	else
+		.@offer$ = "Shabby Purchase Licenses (500 z)";
+	switch (select(.@offer$ + ":How does it work?:Nothing, thanks")) {
+	case 1:
+		if (!.@skill && .@merchant) {
+			mes "[Bulk Buyer Clerk]";
+			if (Zeny < 10000) {
+				mes "The registration is 10,000 zeny. Come back with the fee.";
+				close;
+			}
+			if (!checkweight(6377,5)) {
+				mes "You are carrying too much. Lighten your bag first.";
+				close;
+			}
+			Zeny -= 10000;
+			getitem 6377,5;
+			skill "ALL_BUYING_STORE",1,SKILL_PERM_GRANT;
+			mes "You are registered: Open Buying Store is in your skills now.";
+			mes "Here are 5 Bulk Buyer Shop Licenses to start with.";
+			close;
+		}
+		.@id = .@skill ? 6377 : 12548;
+		.@price = .@skill ? 200 : 500;
+		mes "[Bulk Buyer Clerk]";
+		mes "How many? They are " + .@price + " zeny each.";
+		next;
+		setarray .@counts, 1, 5, 10;
+		.@n = select("1:5:10:Never mind") - 1;
+		if (.@n == 3)
+			close;
+		.@count = .@counts[.@n];
+		mes "[Bulk Buyer Clerk]";
+		if (Zeny < .@count * .@price) {
+			mes "That is " + (.@count * .@price) + " zeny, more than you have.";
+			close;
+		}
+		if (!checkweight(.@id,.@count)) {
+			mes "You are carrying too much. Lighten your bag first.";
+			close;
+		}
+		Zeny -= .@count * .@price;
+		getitem .@id,.@count;
+		mes "Here you are. Good buying!";
+		close;
+	case 2:
+		mes "[Bulk Buyer Clerk]";
+		mes "Carry one of each item you want to buy: you show it on your stall.";
+		mes "Open the store (the skill, or the Shabby license from your bag), name it, pick the items, their amounts and prices, and the most zeny it may spend.";
+		next;
+		mes "[Bulk Buyer Clerk]";
+		mes "Your sign goes up over your head; other players tap it and sell you what you want.";
+		mes "Only everyday goods can be bought this way: no equipment.";
+		close;
+	case 3:
+		close;
+	}
+}
+
+// sr: registers with server_rules.txt (the client's capability handshake; docs/SERVER-MODS.md's ids)
+-	script	PRS_Mod_buyclerk	-1,{
+	end;
+OnInit:
+	callfunc "F_PRS_Mod", "buying-clerk", 1;
+	callfunc "F_PRS_Switch", "buying_clerk", "Quality of life", "Bulk Buyer Clerk (buying store licences)", "npc/custom/playro/buying_store.txt";
+	end;
+}

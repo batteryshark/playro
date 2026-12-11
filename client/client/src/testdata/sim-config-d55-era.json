@@ -1,0 +1,309 @@
+{
+  "login_servers": [
+    {
+      "name": "PlayRO",
+      "host": "127.0.0.1",
+      "port": 6900,
+      "web_port": 8888
+    }
+  ],
+  "keep_login_id": false,
+  "screen_width": 1024,
+  "screen_height": 768,
+  "bgm_volume": 0.8,
+  "sfx_volume": 0.8,
+  "bgm_enabled": false,
+  "sfx_enabled": false,
+  "free_camera": false,
+  "dpi_scale": 200.0,
+  "debug_network_delay_ms": 0,
+  "debug": {
+    "trace_packet": "none",
+    "trace_effects": false,
+    "trace_input": false,
+    "trace_texture_load": false,
+    "trace_sprite_scale": false
+  },
+  "window_state": {},
+  "hotkey_visible_rows": 1,
+  "battle_mode": false,
+  "fog": true,
+  "fullscreen": true,
+  "show_skill_effects": true,
+  "damage_skin": 0,
+  "damage_dir": 0,
+  "refuse_trade": false,
+  "refuse_party_invite": false,
+  "no_item_amount_question": false,
+  "display": {
+    "show_other_damage": true,
+    "show_other_cast_bars": true,
+    "hide_name_player": false,
+    "hide_name_monster": false,
+    "hide_name_npc": false,
+    "show_level_aura": true
+  },
+  "hud_layout": "Modern",
+  "ios_hud_rail_open": false,
+  "ios_hud_map_collapsed": false,
+  "ios_hud_map_clear": false,
+  "ios_pad_bar": false,
+  "ios_minimap_zoom": 0,
+  "ios_pad_haptics": true,
+  "ios_pad_hp_numbers": false,
+  "auto_loot": true,
+  "bag_sort": 0,
+  "quest_tracker": 0,
+  "quest_tracker_flyout": true,
+  "stick_free_angle": false,
+  "camera_settle": false,
+  "target_panel_clear": false,
+  "quest_tracker_pad": 0,
+  "move_lab_mode": 3,
+  "junk_items": [],
+  "ios_pad_swap_ab": null,
+  "ios_tv_phone_dark": true,
+  "ios_tv_phone_pad": false,
+  "ios_portrait_off": false,
+  "move_smooth": true,
+  "ios_input_mode": "Automatic",
+  "snap": {
+    "monster_no_skill": false,
+    "monster_skill": true,
+    "item": false
+  },
+  "last_char_slot": 0,
+  "map_recovery_command": "@go prontera",
+  "shortcut_commands": [
+    "/!",
+    "/?",
+    "/ho",
+    "/lv",
+    "/swt",
+    "/ic",
+    "/an",
+    "/ag",
+    "/$",
+    "/..."
+  ],
+  "keybindings": {
+    "ToggleFriends": {
+      "key": "KeyH",
+      "alt": true,
+      "ctrl": false,
+      "shift": false
+    },
+    "ToggleBasicInfo": {
+      "key": "KeyV",
+      "alt": true,
+      "ctrl": false,
+      "shift": false
+    },
+    "ToggleQuest": {
+      "key": "KeyU",
+      "alt": true,
+      "ctrl": false,
+      "shift": false
+    },
+    "ToggleEmotion": {
+      "key": "KeyL",
+      "alt": true,
+      "ctrl": false,
+      "shift": false
+    },
+    "ToggleInventory": {
+      "key": "KeyE",
+      "alt": true,
+      "ctrl": false,
+      "shift": false
+    },
+    "ToggleSkillTree": {
+      "key": "KeyS",
+      "alt": true,
+      "ctrl": false,
+      "shift": false
+    },
+    "ToggleWorldMap": {
+      "key": "Backquote",
+      "alt": false,
+      "ctrl": true,
+      "shift": false
+    },
+    "ToggleEquipment": {
+      "key": "KeyQ",
+      "alt": true,
+      "ctrl": false,
+      "shift": false
+    },
+    "SitStand": {
+      "key": "Insert",
+      "alt": false,
+      "ctrl": false,
+      "shift": false
+    },
+    "ToggleChatRoomCreate": {
+      "key": "KeyC",
+      "alt": true,
+      "ctrl": false,
+      "shift": false
+    },
+    "MercenaryFollow": {
+      "key": "KeyT",
+      "alt": false,
+      "ctrl": true,
+      "shift": false
+    },
+    "ToggleCart": {
+      "key": "KeyW",
+      "alt": true,
+      "ctrl": false,
+      "shift": false
+    },
+    "ToggleGraphicOptions": {
+      "key": "KeyD",
+      "alt": true,
+      "ctrl": false,
+      "shift": false
+    },
+    "CycleMinimap": {
+      "key": "Tab",
+      "alt": false,
+      "ctrl": true,
+      "shift": false
+    },
+    "ToggleMercenary": {
+      "key": "KeyR",
+      "alt": false,
+      "ctrl": true,
+      "shift": false
+    },
+    "ToggleGuild": {
+      "key": "KeyG",
+      "alt": true,
+      "ctrl": false,
+      "shift": false
+    },
+    "ToggleParty": {
+      "key": "KeyZ",
+      "alt": true,
+      "ctrl": false,
+      "shift": false
+    },
+    "ToggleSoundOptions": {
+      "key": "KeyO",
+      "alt": true,
+      "ctrl": false,
+      "shift": false
+    },
+    "ToggleShortcutList": {
+      "key": "KeyM",
+      "alt": true,
+      "ctrl": false,
+      "shift": false
+    },
+    "ToggleStatus": {
+      "key": "KeyA",
+      "alt": true,
+      "ctrl": false,
+      "shift": false
+    },
+    "ToggleEquipmentProperties": {
+      "key": "KeyQ",
+      "alt": false,
+      "ctrl": true,
+      "shift": false
+    },
+    "ToggleHomunculus": {
+      "key": "KeyR",
+      "alt": true,
+      "ctrl": false,
+      "shift": false
+    },
+    "TogglePet": {
+      "key": "KeyJ",
+      "alt": true,
+      "ctrl": false,
+      "shift": false
+    }
+  },
+  "emotion_keys": {},
+  "account_backgrounds": [
+    "data/texture/\uc720\uc800\uc778\ud130\ud398\uc774\uc2a4/rag_title.bmp",
+    "data/texture/\uc720\uc800\uc778\ud130\ud398\uc774\uc2a4/rag_title2.bmp",
+    "data/texture/\uc720\uc800\uc778\ud130\ud398\uc774\uc2a4/rag_title3.bmp"
+  ],
+  "admin_account_ids": [],
+  "see_self_as_gm_when_gm": false,
+  "custom": {
+    "boss_aura": false,
+    "aura_level": 99,
+    "fog_scale": 1.0,
+    "latency_coupled_walk": false,
+    "filtering": {
+      "world": true,
+      "effects": true,
+      "sprites": true,
+      "sprite_upscale": false
+    },
+    "sound": {
+      "act_percent": 100,
+      "stereo": true,
+      "play_when_unfocused": false
+    },
+    "window": {
+      "exclude_close_via_esc": [],
+      "wrap_item_info_title": false
+    },
+    "skill": {
+      "al_teleport": {
+        "separate_lvl": false,
+        "skip_lvl1_menu": false
+      },
+      "weapon_aura": [],
+      "body_effect": []
+    }
+  },
+  "accessibility": {
+    "bold_name_plates": false,
+    "hp_bar": {
+      "width": 60.0,
+      "height": 5.0,
+      "background_color": "#424242",
+      "border_color": "#10189C",
+      "fill_color": "#10EF21",
+      "fill_color_low": "#FF0000"
+    },
+    "monster_hp_bar": {
+      "width": 60.0,
+      "height": 5.0,
+      "background_color": "#424242",
+      "border_color": "#10189C",
+      "fill_color": "#FF00E7",
+      "fill_color_low": "#FFFF00"
+    },
+    "sp_bar": {
+      "width": 60.0,
+      "height": 5.0,
+      "background_color": "#424242",
+      "border_color": "#10189C",
+      "fill_color": "#1863DE",
+      "fill_color_low": "#1863DE"
+    },
+    "ap_bar": {
+      "width": 60.0,
+      "height": 5.0,
+      "background_color": "#424242",
+      "border_color": "#10189C",
+      "fill_color": "#FFC663",
+      "fill_color_low": "#FFC663"
+    },
+    "cast_bar": {
+      "width": 60.0,
+      "height": 7.0,
+      "background_color": "#424242",
+      "border_color": "#10189C",
+      "fill_color": "#00CC00",
+      "fill_color_low": "#00CC00"
+    }
+  }
+}

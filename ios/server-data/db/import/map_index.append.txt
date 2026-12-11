@@ -1,0 +1,16 @@
+
+// PlayRO d48 (ios/server-data/db/import, appended by the packaging scripts): Classic Payon's maps
+// (data/era-maps; their cells in db/import/map_cache.dat, made by ios/scripts/playro-mapcache.py)
+payo2	1900
+pa2_in01
+// PlayRO d49: Ruined Morroc (Episode 12, iRO Dec 2008 patch)
+morocc_fut	1910
+// PlayRO d50: Classic Izlude and Alberta (iRO Dec 2008 data.grf), the Christmas towns (iRO Dec 2008 Christmas patch)
+// (npc/custom/playro/era_*.txt, the Keeper of Ages in Prontera)
+izlude_old	1920
+alberta_old
+prt_xmas
+gef_xmas
+alb_xmas
+alde_xmas
+prt_chxmas

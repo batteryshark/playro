@@ -1,0 +1,1044 @@
+//===== PlayRO ================================================================
+//= Satan Morroc storyline for Ruined Morroc (s110, TODO 27), single player.
+//=
+//= Ruined Morroc (morocc_fut, ruined_morocc.txt) is the town the day after
+//= Satan Morroc woke. This file gives it the Episode 12 story, as official as
+//= practical, playable alone:
+//=
+//= 1. Resurrection of Satan Morroc (the Episode 12.1 Continental Guard quest,
+//=    rAthena's own npc/quests/quests_morocc.txt, quest log 3050-3056, variable
+//=    rebirth_moc_edq): its Continental Official and Chief Balrog stand in
+//=    today's Morroc's centre, a crater in the ruins, so they are duplicated
+//=    into the refugee camp (official: "near the South Morroc Kafra"). Same
+//=    code, same variable: progress made in one era counts in the other.
+//=    Solo changes (ours): the moc_fild20 guards only let parties of 2+ into
+//=    the Dimensional Gorge; our Sergeant beside them lets a lone certified
+//=    guard in. d51: the fight three ways, chosen at the Rift Watch: Story
+//=    (every ability, summon and effect official, numbers only: his HP to
+//=    the player's level, his blows, skills and summons at a % of their
+//=    damage, no hit above 55% of the player's max HP; a fall rises again
+//=    where it fell, he keeps his HP until he dies), Heroic (the same, one
+//=    life) and Original (official, one life). See PRSMoc_Satan. The rest
+//=    (the Group of Evil, the time-space gap, the skin, Balrog's rewards)
+//=    is rAthena's official script, untouched.
+//= 2. Rebuilding the Destroyed Morroc (official Episode 14.3 missions, quest
+//=    log 5251-5269, the client's own texts; db/import/quest_db.yml adds the
+//=    mission ids rAthena lacks): wood, rope and brick supply and delivery,
+//=    the snack order and Purging the Land, each worth one Morocc
+//=    Certification (the official Contribution Certificate Vending Machine
+//=    stands in the camp) and a 3-hour wait (official). Open once Satan Morroc
+//=    was driven off. The camp's Restoration Director counts the town's
+//=    contributions (world state); at $@PRSMoc_goal Morroc is rebuilt and
+//=    he offers to switch the era to Current (the same $PRS_era_morocc and
+//=    F_PRS_EraMorocc as Server Settings).
+//=
+//= World state (mapreg): $PRS_moc_story 0 ruins, 1 Satan Morroc driven off
+//= (rebuilding open), 2 rebuilt. $PRS_moc_rebuild: contributions so far.
+//= GMs (99): the Camp Chronicler's GM menu jumps steps, gives materials,
+//= resets; the Gorge Scout on moc_fild21 can strike Satan Morroc down.
+//==============================================================================
+
+// Settings ------------------------------------------------------------------------------------------------------------
+-	script	PRSMoc_Story	-1,{
+	end;
+OnInit:
+	$@PRSMoc_goal = 15;	// town contributions until Morroc is rebuilt
+	callfunc "F_PRSMoc_Workers";
+	end;
+}
+
+// World state written at once (setting 0 deletes the mapreg row, a new value INSERTs it: an updated row would only be
+// saved by the map server's autosave, lost if iOS ends the app before it)
+function	script	F_PRSMoc_Put	{
+	setd getarg(0), 0;
+	if (getarg(1))
+		setd getarg(0), getarg(1);
+	return;
+}
+
+// Satan Morroc driven off by this character: the world remembers it (rebuilding opens)
+function	script	F_PRSMoc_Sync	{
+	if ($PRS_moc_story < 1 && rebirth_moc_edq >= 6)
+		callfunc "F_PRSMoc_Put", "$PRS_moc_story", 1;
+	return;
+}
+
+// Workers at the castle site, one more every third of the way
+function	script	F_PRSMoc_Workers	{
+	for (.@i = 1; .@i <= 3; .@i++) {
+		if ($PRS_moc_story >= 2 || $PRS_moc_rebuild >= .@i * $@PRSMoc_goal / 3)
+			enablenpc "Mason#prsw" + .@i;
+		else
+			disablenpc "Mason#prsw" + .@i;
+	}
+	return;
+}
+
+// Rebuilding open? (shows why not)
+function	script	F_PRSMoc_Open	{
+	callfunc "F_PRSMoc_Sync";
+	if ($PRS_moc_story >= 1)
+		return 1;
+	mes getarg(0);
+	mes "Nobody builds anything while Satan Morroc walks the Sograt Desert. The Continental Guard has to drive him off first.";
+	mes "If you want to help with that, ask for Chief Balrog by the Kafra.";
+	close2;
+	return 0;
+}
+
+// A mission's 3-hour wait: 1 while it lasts (the expired one is dropped from the log)
+function	script	F_PRSMoc_Wait	{
+	.@p = getarg(0);
+	if (checkquest(.@p) == -1)
+		return 0;
+	if (checkquest(.@p, PLAYTIME) == 2) {
+		erasequest .@p;
+		return 0;
+	}
+	return 1;
+}
+
+// A mission done: the log moves to its wait, one Certification, one contribution to the town
+function	script	F_PRSMoc_Done	{
+	.@q = getarg(0);
+	.@p = getarg(1);
+	if (isbegin_quest(.@q))
+		erasequest .@q;
+	setquest .@p;
+	getitem 6685, 1;	// MoroccMerit (Morocc Certification)
+	ep14_3_mocrank++;	// the official contribution count (today's Morroc's Announcement board reads it)
+	if ($PRS_moc_story < 2)
+		callfunc "F_PRSMoc_Put", "$PRS_moc_rebuild", $PRS_moc_rebuild + 1;
+	callfunc "F_PRSMoc_Workers";
+	mes "^0055FFMorroc's restoration: " + callfunc("F_PRSMoc_Progress") + "^000000";
+	return;
+}
+
+function	script	F_PRSMoc_Progress	{
+	if ($PRS_moc_story >= 2)
+		return "complete";
+	return min($PRS_moc_rebuild, $@PRSMoc_goal) + " / " + $@PRSMoc_goal + " contributions";
+}
+
+// ================================================================================================================
+// 1. Resurrection of Satan Morroc
+// ================================================================================================================
+
+// The official NPCs, in the camp (rAthena's code, quests_morocc.txt)
+morocc_fut,179,48,4	duplicate(Continental Official)	Continental Official#fut	754
+morocc_fut,182,52,4	duplicate(Chief Balrog)	Chief Balrog#fut	752
+morocc_fut,185,52,4	script	Continental Guard#prsc1	707,{
+	mes "[Continental Guard]";
+	mes "This is the Continental Guard's field headquarters. Chief Balrog is right there, the Official takes the volunteers' names.";
+	close;
+}
+morocc_fut,177,55,4	duplicate(Continental Guard#prsc1)	Continental Guard#prsc2	707
+
+// A witness: the night it happened
+morocc_fut,140,58,6	script	Survivor#prs	4W_M_03,{
+	callfunc "F_PRSMoc_Sync";
+	if ($PRS_moc_story >= 2) {
+		mes "[Survivor]";
+		mes "They tell me the town is standing again: walls, wells, the market. I'll go and see it. I only wanted to be sure he won't come back first.";
+		close;
+	}
+	if ($PRS_moc_story == 1) {
+		mes "[Survivor]";
+		mes "You heard? The Continental Guard drove him into the gap between worlds. He's gone... for now.";
+		next;
+		mes "[Survivor]";
+		mes "The Restoration Director is already counting bricks over there. If you have time, lend them a hand. I'd like to sleep under a roof again.";
+		close;
+	}
+	mes "[Survivor]";
+	mes "You weren't here that night, were you?";
+	next;
+	mes "[Survivor]";
+	mes "First the dogs went quiet. Then the ground under the castle groaned like something was turning over in its sleep.";
+	next;
+	mes "[Survivor]";
+	mes "The seal they put on that thing under Morroc, centuries ago... it broke. The castle, the oasis, half the houses went down into the dark, and he climbed out of it.";
+	mes "Satan Morroc. The demon this town is named after.";
+	next;
+	mes "[Survivor]";
+	mes "He didn't even stay to finish us. He walked east into the Sograt Desert, and the sand there has been crawling with his shadows ever since.";
+	next;
+	mes "[Survivor]";
+	mes "Prontera sent the Continental Guard. Their Official by the Kafra signs up volunteers, if you're the brave sort.";
+	if (BaseLevel < 80)
+		mes "^777777(The Continental Guard takes volunteers of level 80 and above.)^000000";
+	close;
+OnInit:
+	questinfo QTYPE_QUEST, QMARK_YELLOW, "rebirth_moc_edq == 0 && BaseLevel >= 80";
+	end;
+}
+
+// moc_fild20: the guards there want a party of two for the Dimensional Gorge (official). Ours lets a lone certified guard in.
+moc_fild20,41,179,4	script	Continental Guard Sergeant#prs	707,{
+	mes "[Sergeant Haldor]";
+	if (rebirth_moc_edq < 4 || countitem(7826) < 1) {
+		mes "Only certified members of the Continental Guard go past this post. Chief Balrog hands out the certificates, in the camp in Morroc.";
+		close;
+	}
+	mes "A certificate from the Chief... and nobody with you. The order says parties of two.";
+	next;
+	mes "[Sergeant Haldor]";
+	mes "But the order was written for a full army, and you are what we have. I'll sign you through on my own head. Don't make me regret it.";
+	next;
+	.@m = select("Enter the first Dimensional Gorge (moc_fild21)", "Enter the second Dimensional Gorge (moc_fild22)", "Back to the camp in Morroc", "Not now");
+	if (.@m == 4)
+		close;
+	if (.@m == 3) {
+		close2;
+		warp "morocc", 160, 61;	// the official guards' cell; Ruined sends it to the camp
+		end;
+	}
+	if (.@m == 2 && rebirth_moc_edq < 8) {
+		mes "[Sergeant Haldor]";
+		mes "The second gorge is for veterans who finished the Chief's mission. Your business is in the first one.";
+		close;
+	}
+	if (.@m == 1 && rebirth_moc_edq < 8 && $@re_moc >= 3) {
+		mes "[Sergeant Haldor]";
+		mes "Headquarters closed the first gorge: something tore space open in there a while ago, and it hasn't settled yet. Wait for the all-clear.";
+		close;
+	}
+	mes "[Sergeant Haldor]";
+	mes "Use the warp at the gorge's entrance to come back. Good luck.";
+	close2;
+	warp (.@m == 1 ? "moc_fild21" : "moc_fild22"), 38, 193;
+	end;
+}
+
+// moc_fild21: a scout at the entrance (the way back; the gap's state; GM test tools)
+moc_fild21,44,196,4	script	Gorge Scout#prs	707,{
+	mes "[Gorge Scout]";
+	if ($@re_moc == 2)
+		mes "He's here. Satan Morroc, at the rift in the north-east. Whatever you do, do it fast.";
+	else if ($@re_moc == 3)
+		mes "The rift just swallowed him! If you're on the Chief's mission, look into the gap before it closes.";
+	else if ($@re_moc >= 4)
+		mes "The rift went quiet after he fled through it. It will take hours to settle.";
+	else
+		mes "The rift is north-east of here, past the Incarnations. Something on the other side feels it when we come close.";
+	next;
+	if (getgmlevel() >= 99)
+		.@m = select("Back to the camp in Morroc", "Back to the gorge's entrance", "GM - strike Satan Morroc down", "GM - reset the rift", "Nothing", "GM - log the fight's hits " + ($@PRSMoc_log ? "(on)" : "(off)"), "GM - potion stand-in, 700 HP a second in the gorge " + ($@PRSMoc_pots ? "(on)" : "(off)"));
+	else
+		.@m = select("Back to the camp in Morroc", "Back to the gorge's entrance", "Nothing");
+	switch (.@m) {
+	case 1:
+		close2;
+		warp "morocc", 160, 61;
+		end;
+	case 2:
+		close2;
+		warp "moc_fild21", 38, 193;
+		end;
+	case 3:
+		.@n = getmapunits(BL_MOB, "moc_fild21", .@gids);
+		for (.@i = 0; .@i < .@n; .@i++) {
+			getunitdata .@gids[.@i], .@d;
+			if (.@d[UMOB_CLASS] == 1916) {
+				unitkill .@gids[.@i];
+				.@k++;
+			}
+		}
+		mes "[Gorge Scout]";
+		mes (.@k ? "Struck down (" + .@k + ")." : "No Satan Morroc on this map.");
+		close;
+	case 6:
+		$@PRSMoc_log = !$@PRSMoc_log;	// the map server log's "prs hit" lines (next fight)
+		close;
+	case 7:
+		$@PRSMoc_pots = !$@PRSMoc_pots;	// measuring a prepared player: ~2 White Potions a second (PRSMoc_Satan)
+		close;
+	case 4:
+		callfunc "F_PRSMoc_Reset", "";
+		donpcevent "Time-Space Gap#edq::OnDisable";
+		$@re_moc = 0;
+		mes "[Gorge Scout]";
+		mes "Reset: the Group of Evil waits for the next guard, the gap is closed.";
+		close;
+	}
+	close;
+}
+
+// The rift (the official Group of Evil and Time-Space Gap, 178,239) stands in the middle of a rock with no walkable
+// cell within 5 of it, and the iPhone's Talk reaches 5 cells: a guard at its foot does the same two things, and asks
+// how the fight goes (d51)
+moc_fild21,178,225,4	script	Rift Watch#prs	707,{
+	if (rebirth_moc_edq >= 4 && rebirth_moc_edq != 6 && $@re_moc <= 1) {
+		mes "[Rift Watch]";
+		mes "That's the rift, right above us. Can you feel it breathing? Step up to it, if you're sure.";
+		next;
+		.@m = select("Story - fall, rise and fight on", "Heroic - one life", "Original - his full strength, one life", "Not yet");
+		if (.@m == 4)
+			close;
+		mes "Awed by the time-space gap where darkness is given life, you instinctively step back.";
+		next;
+		mes "You can feel the power of the darkness rise from the gap where light and darkness are mingled.";
+		if ($@re_moc <= 1) {	// as the Group of Evil (quests_morocc.txt; here before the window closes)
+			$@PRSMoc_mode = .@m - 1;	// read by PRSMoc_Satan as he comes through
+			$@re_moc = 2;
+			donpcevent "Satan Summon#edq::OnEnable";
+		}
+		close;
+	}
+	if (rebirth_moc_edq == 4 && $@re_moc == 3) {	// as the Time-Space Gap
+		mes "The time-space gap's darkness seems to thin out where Satan Morroc vanished.";
+		next;
+		mes "Fragments drift in the gap, their light slowing down. You reach in and close your hand on a dull, leathery fragment.";
+		getitem 7820, 1;	// Morroc_Skin
+		rebirth_moc_edq = 6;
+		changequest 3053, 3055;
+		close;
+	}
+	mes "[Rift Watch]";
+	if ($@re_moc == 2) {
+		mes "He's out! Fight him or run, but don't stand there!";
+		next;
+		if (select("Keep fighting", "Give up (he goes back into the rift; the fight starts over)") == 2) {
+			callfunc "F_PRSMoc_Reset", "Satan Morroc: Run, little guard. I will be here.";
+			mes "[Rift Watch]";
+			mes "Smart. He's gone back in; when you're ready, he'll come out again.";
+		}
+		close;
+	}
+	if ($@re_moc >= 3)
+		mes "He fled into the rift. It will take hours before it settles down.";
+	else
+		mes "The rift's been quiet. Only certified guards on the Chief's mission go near it.";
+	close;
+}
+
+// The fight's end without a winner: Satan Morroc back into the rift (the official Satan Summon's OnDisable: $@re_moc 0)
+function	script	F_PRSMoc_Reset	{
+	if ($@re_moc == 2) {
+		if ($@PRSMoc_gid) {
+			getunitdata $@PRSMoc_gid, .@s;
+			debugmes "PlayRO story: the fight ends without a winner (" + (gettimetick(2) - $@PRSMoc_t0) + " s), Satan Morroc at " + .@s[UMOB_HP] + " / " + .@s[UMOB_MAXHP] + " HP";
+		}
+		if (getarg(0, "") != "")
+			mapannounce "moc_fild21", getarg(0), bc_map, "0xFFFF00";
+		donpcevent "Satan Summon#edq::OnDisable";
+	}
+	removemapflag "moc_fild21", mf_nopenalty;
+	$@PRSMoc_gid = 0;
+	debugmes "PlayRO story: Satan Morroc fight reset";
+	return;
+}
+
+// d51: the Satan Morroc fight, three ways (the Rift Watch asks; the official Group of Evil starts Story):
+// - Story (0): every ability, skill, summon and effect official; his numbers changed only: HP (lv*lv*$@PRSMoc_hp/10),
+//   his blows and skills at a % of their damage, any hit at most a % of the player's max HP (his meteors still take a
+//   big bite, never all of it from full), heals on him at a per mille, the Shadows and Constants his summons call at
+//   a smaller % and a % of their HP (our map server: setunitdata UMOB_PRS_*; summons inherit), his and their flee
+//   within reach of the player's HIT, the damage he takes doubled (his DEF 400). A player who falls in the rift rises
+//   where he fell after a few seconds (the arrival's invincibility as protection), no death penalty there, and he
+//   keeps his HP: no 90-minute limit, he waits until he dies or the player leaves; when he has had no target for a
+//   few seconds (his Teleport, a fall out of his sight), the rift sets him down beside the player again.
+// - Heroic (1): the same numbers, one life: a death in the rift ends the fight (he goes back in, full again).
+// - Original (2): official numbers (7,000,000 HP), one life, the official 90-minute limit.
+// Leaving the gorge (any way, the app closed included) ends the fight; a server start has no fight ($@ variables).
+-	script	PRSMoc_Satan	-1,{
+	end;
+OnInit:
+	// Story / Heroic numbers (measured in d51, a lv 99 Knight: see CURRENT.md)
+	$@PRSMoc_hp = 45;	// HP: level * level * 45 / 10 (44,104 at 99)
+	$@PRSMoc_atk = 1;	// % of his blows' damage
+	$@PRSMoc_skill = 7;	// % of his skills' damage (meteors, earthquakes, judgements...)
+	$@PRSMoc_cap = 55;	// a hit takes at most this % of the player's max HP
+	$@PRSMoc_heal = 1;	// per mille of the heals he receives (his own Heal, the Shadows' Heals every ~2 s: 9,999 -> 9)
+	$@PRSMoc_slave = 1;	// % of the damage the Shadows and Constants deal
+	$@PRSMoc_slavehp = 3;	// % of their HP
+	$@PRSMoc_taken = 200;	// % of the damage he takes (his DEF 400 halves a Knight's blows to ~180)
+	$@PRSMoc_flee = 25;	// his and their flee: level * 25 / 10 (Renewal: hit % = HIT - flee; official ~430-480: a lv 99 Knight, HIT 334, landed 1 blow in 10-30; now ~85%)
+	freeloop(1);	// the gorge's ~100 monsters each second ran into the loop guard (d50)
+	while (1) {
+		sleep 1000;
+		if ($@re_moc != 2) {
+			if ($@PRSMoc_gid && $@re_moc == 3)
+				debugmes "PlayRO story: Satan Morroc fell at " + gettimestr("%H:%M:%S", 21) + " (" + (gettimetick(2) - $@PRSMoc_t0) + " s, " + $@PRSMoc_falls + " falls)";
+			$@PRSMoc_gid = 0;
+			continue;
+		}
+		// leaving the gorge ends the fight (the app closed, a warp out, the death dialog's return to the save point)
+		// (3 seconds in a row: a warp inside the gorge, the rise after a fall included, leaves it for a moment)
+		if (getmapusers("moc_fild21") < 1) {
+			if (++.@empty >= 3) {
+				.@empty = 0;
+				callfunc "F_PRSMoc_Reset", "";
+			}
+			continue;
+		}
+		.@empty = 0;
+		.@lv = 0;
+		.@np = getmapunits(BL_PC, "moc_fild21", .@pcs);
+		for (.@i = 0; .@i < .@np; .@i++)
+			.@lv = max(.@lv, readparam(BaseLevel, rid2name(.@pcs[.@i])));
+		.@lv = cap_value(.@lv, 80, 200);
+		.@mode = $@PRSMoc_mode;
+		// GM measuring aid (Gorge Scout): a potion drinker's 700 HP a second for the living players in the gorge
+		if ($@PRSMoc_pots)
+			for (.@i = 0; .@i < .@np; .@i++)
+				if (readparam(Hp, rid2name(.@pcs[.@i])) > 0 && attachrid(.@pcs[.@i])) {
+					heal 700, 0;
+					detachrid;
+				}
+		.@n = getmapunits(BL_MOB, "moc_fild21", .@gids);
+		for (.@i = 0; .@i < .@n; .@i++) {
+			deletearray .@d;
+			getunitdata .@gids[.@i], .@d;
+			if (!.@d[UMOB_CLASS])
+				continue;	// gone since the list was made
+			.@c = .@d[UMOB_CLASS];
+			// the gorge's own Incarnations (lv 132, 1918-1921) keep away from the rift while he is out (a duel with
+			// him and his court, not the whole gorge; d50)
+			if (.@c >= 1918 && .@c <= 1921) {
+				if (.@d[UMOB_X] >= 148 && .@d[UMOB_X] <= 208 && .@d[UMOB_Y] >= 190 && .@d[UMOB_Y] <= 250)
+					unitwarp .@gids[.@i], "moc_fild21", -1, -1;	// -1: a random cell (0,0 is refused)
+				continue;
+			}
+			if (.@mode == 2) {
+				// Original: his own numbers. le (d57): he is still noted (the falls, the reset and his death were
+				// logged against $@PRSMoc_gid, which only Story/Heroic set)
+				if (.@c == 1916 && .@gids[.@i] != $@PRSMoc_gid) {
+					$@PRSMoc_gid = .@gids[.@i];
+					$@PRSMoc_t0 = gettimetick(2);
+					$@PRSMoc_falls = 0;
+					debugmes "PlayRO story: Satan Morroc (Original) level " + .@lv + ": " + .@d[UMOB_HP] + " / " + .@d[UMOB_MAXHP] + " HP, official numbers, one life, the 90-minute limit";
+				}
+				continue;
+			}
+			.@flee = .@lv * $@PRSMoc_flee / 10;
+			if ((.@c == 1916 || (.@c >= 1922 && .@c <= 1925) || .@c == 1937) && .@d[UMOB_FLEE] > .@flee)
+				setunitdata .@gids[.@i], UMOB_FLEE, .@flee;
+			// Story and Heroic: a fight, not a search of the gorge. When he has had no target for 4 seconds (his
+			// Teleport took him away, or the player rose out of his sight), the rift brings him back to the player
+			if (.@c == 1916 && .@gids[.@i] == $@PRSMoc_gid) {
+				if (.@d[UMOB_TARGETID] == 0) {
+					if (++.@idle >= 4) {
+						.@idle = 0;
+						.@pg = 0;
+						for (.@j = 0; .@j < .@np; .@j++)
+							if (readparam(Hp, rid2name(.@pcs[.@j])) > 0 && !.@pg)
+								.@pg = .@pcs[.@j];
+						if (.@pg) {
+							getmapxy(.@pm$, .@px, .@py, BL_PC, rid2name(.@pg));
+							// a walkable cell near the player (pC: px+-3, py+3 was often a wall: "non-walkable
+							// target cell"); the player's own cell last
+							.@wx = .@px; .@wy = .@py;
+							for (.@k = 0; .@k < 12; .@k++) {
+								.@tx = .@px + rand(-3, 3); .@ty = .@py + rand(-3, 3);
+								if (checkcell("moc_fild21", .@tx, .@ty, cell_chkpass)) {
+									.@wx = .@tx; .@wy = .@ty;
+									break;
+								}
+							}
+							unitwarp .@gids[.@i], "moc_fild21", .@wx, .@wy;
+							setunitdata .@gids[.@i], UMOB_TARGETID, .@pg;
+							mapannounce "moc_fild21", "The rift spits Satan Morroc out beside you.", bc_map, "0xC0C0C0";
+						}
+					}
+				} else
+					.@idle = 0;
+			}
+			if (.@c == 1916 && .@gids[.@i] != $@PRSMoc_gid) {
+				$@PRSMoc_gid = .@gids[.@i];
+				$@PRSMoc_t0 = gettimetick(2);
+				$@PRSMoc_falls = 0;
+				.@hp = .@lv * .@lv * $@PRSMoc_hp / 10;
+				setunitdata .@gids[.@i], UMOB_MAXHP, .@hp;
+				setunitdata .@gids[.@i], UMOB_HP, .@hp;
+				getunitdata .@gids[.@i], .@q;
+				debugmes "PlayRO story: Satan Morroc HP now " + .@q[UMOB_HP] + " / " + .@q[UMOB_MAXHP] + ", flee " + .@q[UMOB_FLEE];
+				setunitdata .@gids[.@i], UMOB_PRS_ATKRATE, $@PRSMoc_atk;
+				setunitdata .@gids[.@i], UMOB_PRS_SKILLRATE, $@PRSMoc_skill;
+				setunitdata .@gids[.@i], UMOB_PRS_HITCAP, $@PRSMoc_cap;
+				setunitdata .@gids[.@i], UMOB_PRS_HEALRATE, $@PRSMoc_heal;
+				setunitdata .@gids[.@i], UMOB_PRS_SLAVERATE, $@PRSMoc_slave;
+				setunitdata .@gids[.@i], UMOB_PRS_SLAVEHP, $@PRSMoc_slavehp;
+				setunitdata .@gids[.@i], UMOB_PRS_LOG, $@PRSMoc_log;
+				setunitdata .@gids[.@i], UMOB_DAMAGETAKEN, $@PRSMoc_taken;
+				stopnpctimer "Satan Summon#edq";	// no 90-minute limit: he waits
+				if (.@mode == 0)
+					setmapflag "moc_fild21", mf_nopenalty;
+				mapannounce "moc_fild21", "Satan Morroc: This flesh... it has not caught up with me yet. No matter. You will do as a first meal!", bc_map, "0xFFFF00";
+				debugmes "PlayRO story: Satan Morroc (" + (.@mode ? "Heroic" : "Story") + ") level " + .@lv + ": " + .@hp + " HP, blows " + $@PRSMoc_atk + "%, skills " + $@PRSMoc_skill + "%, cap " + $@PRSMoc_cap + "%, summons " + $@PRSMoc_slave + "%";
+			} else if (((.@c >= 1922 && .@c <= 1925) || .@c == 1937) && .@d[UMOB_PRS_ATKRATE] == 0) {
+				// Shadows and Constants called before his numbers were set (the first second): theirs now
+				setunitdata .@gids[.@i], UMOB_PRS_ATKRATE, $@PRSMoc_slave;
+				setunitdata .@gids[.@i], UMOB_PRS_SKILLRATE, $@PRSMoc_slave;
+				setunitdata .@gids[.@i], UMOB_PRS_HITCAP, $@PRSMoc_cap;
+				setunitdata .@gids[.@i], UMOB_PRS_HEALRATE, $@PRSMoc_heal;
+				setunitdata .@gids[.@i], UMOB_PRS_SLAVERATE, $@PRSMoc_slave;
+				setunitdata .@gids[.@i], UMOB_PRS_SLAVEHP, $@PRSMoc_slavehp;
+				setunitdata .@gids[.@i], UMOB_PRS_LOG, $@PRSMoc_log;
+				.@hp = max(.@d[UMOB_MAXHP] * $@PRSMoc_slavehp / 100, 1);
+				setunitdata .@gids[.@i], UMOB_MAXHP, .@hp;
+				setunitdata .@gids[.@i], UMOB_HP, .@hp;
+			}
+		}
+	}
+	end;
+
+// a fall in the rift: Story rises nearby, Heroic and Original end the fight
+OnPCDieEvent:
+	if (strcharinfo(3) != "moc_fild21" || $@re_moc != 2)
+		end;
+	if ($@PRSMoc_gid) {
+		getunitdata $@PRSMoc_gid, .@s;
+		$@PRSMoc_falls++;
+		debugmes "PlayRO story: " + strcharinfo(0) + " fell in the rift (" + (gettimetick(2) - $@PRSMoc_t0) + " s), Satan Morroc at " + .@s[UMOB_HP] + " / " + .@s[UMOB_MAXHP] + " HP";
+	}
+	if ($@PRSMoc_mode == 0) {
+		getmapxy(.@m$, @prs_fx, @prs_fy, BL_PC);	// where he fell: he rises there
+		dispbottom "You fall... but the rift does not take you. (you rise in a few seconds)";
+		addtimer 4000, strnpcinfo(3) + "::OnRise";
+		end;
+	}
+	callfunc "F_PRSMoc_Reset", "Satan Morroc: One more insect. Come back when you are worth my time.";
+	end;
+OnRise:
+	if (strcharinfo(3) != "moc_fild21" || Hp > 0)
+		end;
+	recovery 0;
+	// where he fell (the arrival's invincibility: a few seconds, until the first step or blow)
+	warp "moc_fild21", (@prs_fx ? @prs_fx : 178), (@prs_fy ? @prs_fy : 222);
+	end;
+// the app closed while dead in the gorge: up again at its entrance
+OnPCLoginEvent:
+	if (strcharinfo(3) == "moc_fild21" && Hp < 1) {
+		recovery 0;
+		warp "moc_fild21", 38, 193;
+	}
+	end;
+}
+
+// ================================================================================================================
+// 2. Rebuilding the Destroyed Morroc
+// ================================================================================================================
+
+// The Restoration Director: the town's progress, and the payoff
+morocc_fut,136,50,4	script	Restoration Director Paek#prs	4_M_SAGE_C,{
+	if (!callfunc("F_PRSMoc_Open", "[Director Paek]"))
+		end;
+	if ($PRS_moc_story < 2 && $PRS_moc_rebuild >= $@PRSMoc_goal) {
+		mes "[Director Paek]";
+		mes "There you are! Come, look at this.";
+		next;
+		mes "[Director Paek]";
+		mes "The last beam went up this morning. The walls are closed, the wells are clean, the market has roofs. The castle is a building site still, but the people are moving back in.";
+		next;
+		mes "[Director Paek]";
+		mes "Morroc is rebuilt. Half of it was carried here on your back, and everyone knows it.";
+		callfunc "F_PRSMoc_Put", "$PRS_moc_story", 2;
+		callfunc "F_PRSMoc_Workers";
+		debugmes "PlayRO story: Morroc rebuilt by " + strcharinfo(0);
+		if (!PRS_moc_final) {
+			PRS_moc_final = 1;
+			getitem 6685, 5;	// MoroccMerit
+			getexp BaseLevel * 2000, BaseLevel * 1000;
+			mes "^0055FF(Received 5 Morocc Certifications.)^000000";
+		}
+		next;
+	}
+	if ($PRS_moc_story >= 2) {
+		mes "[Director Paek]";
+		mes "The restoration is finished. The camp will fold up its tents as people move back into their houses.";
+		next;
+		if (!$PRS_era_morocc) {
+			mes "[Director Paek]";
+			mes "You've already seen the rebuilt town, haven't you? Good. Mind the sand, it gets into everything.";
+			close;
+		}
+		mes "[Director Paek]";
+		mes "Shall we walk into the new Morroc? (The era changes to ^0055FFCurrent^000000: every road into Morroc leads to today's town again. The era settings (Keeper of Ages / Server Settings) can bring the ruins back.)";
+		next;
+		if (select("Walk into the rebuilt Morroc", "Stay in the camp for now") == 2) {
+			mes "[Director Paek]";
+			mes "As you like. Talk to me when you're ready.";
+			close;
+		}
+		callfunc "F_PRS_RuleSet", "era_morocc", 0;	// as the Keeper's Current (sr: through the rules registry)
+		debugmes "PlayRO settings changed by " + strcharinfo(0) + ": era morocc 0 (Morroc rebuilt)";
+		close2;
+		specialeffect2 EF_TELEPORTATION;
+		warp "morocc", 156, 93;
+		end;
+	}
+	mes "[Director Paek]";
+	mes "Paek, Director of the Morroc Restoration Project. With Satan Morroc gone through the rift, we can finally start rebuilding.";
+	next;
+	mes "[Director Paek]";
+	mes "Every team needs hands: wood, rope and bricks, carried to the castle site at the crater's edge; food for the workers; and the Continental Guard wants the land around the town cleared of his Incarnations.";
+	next;
+	mes "[Director Paek]";
+	mes "Each finished job earns a Morocc Certification, which the vending machine here exchanges. The teams can only take one job each every three hours: they need the time to use what you bring.";
+	next;
+	mes "[Director Paek]";
+	mes "Restoration so far: ^0055FF" + callfunc("F_PRSMoc_Progress") + "^000000.";
+	if ($PRS_moc_rebuild >= $@PRSMoc_goal * 2 / 3)
+		mes "The walls are up. A few more loads and people can move back in.";
+	else if ($PRS_moc_rebuild >= $@PRSMoc_goal / 3)
+		mes "The south quarter has walls again. Keep it coming.";
+	else
+		mes "We're still clearing rubble. Every load counts.";
+	next;
+	switch (select("Where are the teams?", "End conversation")) {
+	case 1:
+		mes "[Director Paek]";
+		mes "- Wood Supply Team Chief, by the south gate.";
+		mes "- Rope Team Chief, east of the plaza.";
+		mes "- Brick Team Chief and the Mimic, south-west.";
+		mes "- The Supplies Officer at the stockyard: deliveries to the castle site.";
+		mes "- The camp cook, east, next to the Guard.";
+		mes "- Purging the Land: the Guard Officer at the Continental Guard's headquarters.";
+		close;
+	}
+	close;
+OnInit:
+	questinfo QTYPE_QUEST, QMARK_YELLOW, "rebirth_moc_edq >= 6 && !PRS_moc_final";
+	end;
+}
+
+morocc_fut,133,50,4	duplicate(Contribution Certificate Vending Machine#ep14_3)	Contribution Certificate Vending Machine#prs	2_VENDING_MACHINE1
+
+morocc_fut,139,51,4	script	Restoration Board#prs	4_BOARD3,{
+	mes "[Morroc Restoration Project]";
+	mes "Restoration: ^0055FF" + callfunc("F_PRSMoc_Progress") + "^000000";
+	mes "Your contributions: " + ep14_3_mocrank;
+	mes " ";
+	mes "Wood, rope, bricks and food wanted. Ask Director Paek.";
+	close;
+}
+
+// Wood Supply Mission (5251): 10 Wood from the felled palms outside the south gate (moc_fild12), with the team's axe
+morocc_fut,164,28,4	script	Wood Supply Team Chief#prs	4_M_DESERT,{
+	if (!callfunc("F_PRSMoc_Open", "[Wood Supply Team Chief]"))
+		end;
+	mes "[Wood Supply Team Chief]";
+	if (callfunc("F_PRSMoc_Wait", 5252)) {
+		mes "We have enough wood for now. Come back in a few hours.";
+		close;
+	}
+	if (isbegin_quest(5251)) {
+		.@n = min(countitem(6008), 10 - PRS_moc_wood);
+		if (.@n < 1) {
+			mes "Outside the south gate the storm knocked palms down. Chop them with the axe and bring me ^0055FF" + (10 - PRS_moc_wood) + "^000000 more Wood.";
+			if (!countitem(6698)) {
+				mes "Lost the axe? Here, another.";
+				getitem 6698, 1;	// Hatchet (Wooden Axe)
+			}
+			close;
+		}
+		delitem 6008, .@n;
+		PRS_moc_wood += .@n;
+		if (PRS_moc_wood < 10) {
+			mes "Got it, " + PRS_moc_wood + " of 10. Bring the rest when you have it.";
+			close;
+		}
+		PRS_moc_wood = 0;
+		mes "Ten! That's a house frame. Thank you.";
+		callfunc "F_PRSMoc_Done", 5251, 5252;
+		close;
+	}
+	mes "Every roof in Morroc needs beams, and the desert isn't generous with trees.";
+	mes "The storm felled palms outside the south gate. Bring me 10 Wood from them? Any you find elsewhere counts too.";
+	next;
+	if (select("I'll do it", "Not now") == 2)
+		close;
+	setquest 5251;
+	PRS_moc_wood = 0;
+	if (!countitem(6698)) {
+		getitem 6698, 1;	// Hatchet
+		mes "[Wood Supply Team Chief]";
+		mes "Take the team's axe. You can bring the wood a few pieces at a time.";
+	}
+	close;
+}
+
+moc_fild12,150,370,4	script	Felled Palm#prs1	4_WOODPILE,{
+	if (!isbegin_quest(5251)) {
+		mes "A palm the sandstorm knocked over. The wood is still good.";
+		close;
+	}
+	if (!countitem(6698)) {
+		mes "You'd need an axe to cut it. The Wood Supply Team Chief has one.";
+		close;
+	}
+	if (!checkweight(6008, 2)) {
+		mes "You can't carry any more.";
+		close;
+	}
+	specialeffect EF_BASH;
+	.@n = rand(1, 2);
+	getitem 6008, .@n;	// Wood
+	mes "You hack a length of trunk off the palm. (" + .@n + " Wood)";
+	close;
+}
+moc_fild12,168,370,4	duplicate(Felled Palm#prs1)	Felled Palm#prs2	4_WOODPILE
+moc_fild12,154,362,4	duplicate(Felled Palm#prs1)	Felled Palm#prs3	4_WOODPILE
+moc_fild12,172,366,4	duplicate(Felled Palm#prs1)	Felled Palm#prs4	4_WOODPILE
+moc_fild12,146,374,4	duplicate(Felled Palm#prs1)	Felled Palm#prs5	4_WOODPILE
+
+// Rope Making Mission (5255): two kinds of rope material, 10 each
+morocc_fut,176,36,4	script	Rope Team Chief#prs	4W_M_03,{
+	setarray .@it, 906, 1025, 1050, 7186, 7012;	// Pointed Scale, Cobweb, Tendon, Thin Trunk, Tough Scalelike Stem
+	if (!callfunc("F_PRSMoc_Open", "[Rope Team Chief]"))
+		end;
+	mes "[Rope Team Chief]";
+	if (callfunc("F_PRSMoc_Wait", 5256)) {
+		mes "The twisters are busy with the last batch. Come back in a few hours.";
+		close;
+	}
+	if (isbegin_quest(5255)) {
+		for (.@i = 0; .@i < 5; .@i++) {
+			if (countitem(.@it[.@i]) >= 10) {
+				.@have[.@n] = .@it[.@i];
+				.@n++;
+			}
+		}
+		if (.@n < 2) {
+			mes "Two kinds of material, 10 of each: Pointed Scales, Cobwebs, Tendons, Thin Trunks, Tough Scalelike Stems. Any two.";
+			close;
+		}
+		mes "Let's see what you have. Which two shall we twist?";
+		next;
+		for (.@i = 0; .@i < .@n; .@i++)
+			.@menu$ += getitemname(.@have[.@i]) + ":";
+		.@a = select(.@menu$ + "Never mind") - 1;
+		if (.@a == .@n)
+			close;
+		.@menu$ = "";
+		.@k = 0;
+		for (.@i = 0; .@i < .@n; .@i++) {
+			if (.@i == .@a)
+				continue;
+			.@rest[.@k] = .@i;
+			.@k++;
+			.@menu$ += getitemname(.@have[.@i]) + ":";
+		}
+		.@b = select(.@menu$ + "Never mind") - 1;
+		if (.@b == .@k)
+			close;
+		.@b = .@rest[.@b];
+		delitem .@have[.@a], 10;
+		delitem .@have[.@b], 10;
+		mes "[Rope Team Chief]";
+		mes getitemname(.@have[.@a]) + " and " + getitemname(.@have[.@b]) + "... that'll hold a scaffold. Good work.";
+		callfunc "F_PRSMoc_Done", 5255, 5256;
+		close;
+	}
+	mes "Scaffolds, pulleys, well buckets: Morroc runs on rope, and we have none.";
+	mes "Bring me two kinds of material, 10 of each: Pointed Scales, Cobwebs, Tendons, Thin Trunks or Tough Scalelike Stems.";
+	next;
+	if (select("I'll bring them", "Not now") == 2)
+		close;
+	setquest 5255;
+	close;
+}
+
+// Brick Making Mission (5259): 10 bricks, each a Grit and a Fine Sand fed to the Mimic
+morocc_fut,146,36,4	script	Brick Team Chief#prs	4_M_DESERT,{
+	if (!callfunc("F_PRSMoc_Open", "[Brick Team Chief]"))
+		end;
+	mes "[Brick Team Chief]";
+	if (callfunc("F_PRSMoc_Wait", 5260)) {
+		mes "The kiln's full. Come back in a few hours.";
+		close;
+	}
+	if (isbegin_quest(5259)) {
+		if (PRS_moc_brick < 10) {
+			mes "Ten bricks: a Grit and a Fine Sand each, fed to the Mimic over there. It's made " + PRS_moc_brick + " for you so far.";
+			mes "Sandmen in the desert carry both.";
+			close;
+		}
+		PRS_moc_brick = 0;
+		mes "Ten good bricks. That Mimic is the best worker I've got, and you're the second best.";
+		callfunc "F_PRSMoc_Done", 5259, 5260;
+		close;
+	}
+	mes "Don't laugh: the Mimic makes our bricks. Feed it a Grit and a Fine Sand and it spits out a brick, hard as stone.";
+	mes "Help me make 10?";
+	next;
+	if (select("I'll feed the Mimic", "Not now") == 2)
+		close;
+	setquest 5259;
+	PRS_moc_brick = 0;
+	close;
+}
+
+morocc_fut,149,36,4	script	Mimic#prs	4_MIMIC,{
+	if (!isbegin_quest(5259) || PRS_moc_brick >= 10) {
+		mes "[Mimic]";
+		mes "...Crunch.";
+		close;
+	}
+	.@n = min(countitem(1056), countitem(7043), 10 - PRS_moc_brick);	// Grit, Fine Sand
+	if (.@n < 1) {
+		mes "The Mimic opens its lid hopefully. It wants a Grit and a Fine Sand for each brick.";
+		close;
+	}
+	delitem 1056, .@n;
+	delitem 7043, .@n;
+	PRS_moc_brick += .@n;
+	specialeffect EF_HIT1;
+	mes "The Mimic chews loudly and drops " + .@n + " brick" + (.@n > 1 ? "s" : "") + " on the stack. (" + PRS_moc_brick + " / 10)";
+	close;
+}
+
+// Delivery missions (5253 wood, 5257 rope, 5261 bricks): a load from the stockyard to the castle site
+morocc_fut,141,30,4	script	Supplies Officer#prs	4_M_DESERT,{
+	setarray .@q, 5253, 5257, 5261;
+	setarray .@w, 5254, 5258, 5262;
+	setarray .@k$, "wood", "rope", "bricks";
+	setarray .@pile$, "Piled Wood", "Coiled Rope", "Piled Bricks";
+	if (!callfunc("F_PRSMoc_Open", "[Supplies Officer]"))
+		end;
+	mes "[Supplies Officer]";
+	mes "The stockyard's full and the castle site's empty. Loads of about a hundred go from the piles here to the foreman at the crater's edge.";
+	next;
+	for (.@i = 0; .@i < 3; .@i++) {
+		if (isbegin_quest(.@q[.@i]))
+			.@menu$ += "(carrying " + .@k$[.@i] + "):";
+		else if (callfunc("F_PRSMoc_Wait", .@w[.@i]))
+			.@menu$ += "(no " + .@k$[.@i] + " orders for now):";
+		else
+			.@menu$ += "Deliver " + .@k$[.@i] + ":";
+	}
+	.@m = select(.@menu$ + "Never mind") - 1;
+	if (.@m == 3)
+		close;
+	mes "[Supplies Officer]";
+	if (isbegin_quest(.@q[.@m])) {
+		mes "Take a load from the " + .@pile$[.@m] + " and bring it to the foreman north of the plaza, at the crater's edge.";
+		close;
+	}
+	if (callfunc("F_PRSMoc_Wait", .@w[.@m])) {
+		mes "No orders for " + .@k$[.@m] + " just now. Try again in a few hours.";
+		close;
+	}
+	setquest .@q[.@m];
+	mes "Good. A load from the " + .@pile$[.@m] + ", to the foreman at the castle site. It's heavy: one load at a time.";
+	close;
+}
+
+morocc_fut,132,28,4	script	Piled Wood#prs	4_WOODPILE,{
+	callfunc "F_PRSMoc_Pile", 5253, 6688, "planks";
+	end;
+}
+morocc_fut,135,28,4	script	Coiled Rope#prs	4_ROPEPILE,{
+	callfunc "F_PRSMoc_Pile", 5257, 6687, "lengths of rope";
+	end;
+}
+morocc_fut,138,28,4	script	Piled Bricks#prs	4_BRICKPILE,{
+	callfunc "F_PRSMoc_Pile", 5261, 6686, "bricks";
+	end;
+}
+function	script	F_PRSMoc_Pile	{
+	if (!isbegin_quest(getarg(0))) {
+		mes "Building material for the castle site. The Supplies Officer hands out the deliveries.";
+		close;
+	}
+	if (countitem(getarg(1))) {
+		mes "You're already carrying a load.";
+		close;
+	}
+	if (!checkweight(getarg(1), 1)) {
+		mes "It's too heavy to carry with everything else you have.";
+		close;
+	}
+	getitem getarg(1), 1;
+	mes "You heave about a hundred " + getarg(2) + " onto your back.";
+	close;
+}
+
+morocc_fut,150,122,4	script	Site Foreman#prs	4_M_DESERT,{
+	setarray .@q, 5253, 5257, 5261;
+	setarray .@w, 5254, 5258, 5262;
+	setarray .@it, 6688, 6687, 6686;	// Wood_, LongRopes, Brick (a load each)
+	mes "[Site Foreman]";
+	for (.@i = 0; .@i < 3; .@i++) {
+		if (isbegin_quest(.@q[.@i]) && countitem(.@it[.@i])) {
+			delitem .@it[.@i], 1;
+			if (!.@n)
+				mes "Put it down there! Careful, careful...";
+			.@n++;
+			callfunc "F_PRSMoc_Done", .@q[.@i], .@w[.@i];
+		}
+	}
+	if (.@n)
+		close;
+	if ($PRS_moc_story >= 2)
+		mes "The castle comes last: the town first. It's a fine thing to be building again.";
+	else
+		mes "This is where the castle stood. We start from its foundations: what's left of them. Loads from the stockyard come here.";
+	close;
+}
+
+// Masons at the site: one more every third of the way
+morocc_fut,146,121,4	script	Mason#prsw1	4W_M_03,{
+	mes "[Mason]";
+	mes "Stone on stone. My grandfather built the old wall; I'm building the new one.";
+	close;
+}
+morocc_fut,154,121,4	script	Mason#prsw2	99,{
+	mes "[Mason]";
+	mes "Where there was rope there's scaffolding, where there's scaffolding there'll be a roof.";
+	close;
+}
+morocc_fut,142,120,4	script	Mason#prsw3	86,{
+	mes "[Mason]";
+	mes "Done? Nearly! People are already carrying their furniture back in.";
+	close;
+}
+
+// Snack Order (5263): one dish for the workers
+morocc_fut,180,62,4	script	Camp Cook#prs	4_COOK,{
+	setarray .@d, 12043, 12044, 12045, 12071, 12058, 12059, 12060, 12086, 12048, 12050, 12076, 12063, 12064, 12065, 12091, 12053, 12054, 12055, 12081, 12068, 12069, 12070, 12096;
+	if (!callfunc("F_PRSMoc_Open", "[Camp Cook]"))
+		end;
+	mes "[Camp Cook]";
+	if (callfunc("F_PRSMoc_Wait", 5264)) {
+		mes "They've eaten, they're happy. Come back for the next shift in a few hours.";
+		close;
+	}
+	if (isbegin_quest(5263)) {
+		for (.@i = 0; .@i < getarraysize(.@d); .@i++) {
+			if (countitem(.@d[.@i])) {
+				.@have[.@n] = .@d[.@i];
+				.@menu$ += getitemname(.@d[.@i]) + ":";
+				.@n++;
+			}
+		}
+		if (!.@n) {
+			mes "One proper dish for the shift: a steak, a gratin, a stew, wine, salad, cake... the sort of thing a cook makes, not a potion. Bring one.";
+			close;
+		}
+		mes "Ooh, what have you got?";
+		next;
+		.@m = select(.@menu$ + "Never mind") - 1;
+		if (.@m == .@n)
+			close;
+		delitem .@have[.@m], 1;
+		mes "[Camp Cook]";
+		mes getitemname(.@have[.@m]) + "! That'll put the masons back on their feet.";
+		callfunc "F_PRSMoc_Done", 5263, 5264;
+		close;
+	}
+	mes "Three hundred workers and one cook. They work better on a real meal.";
+	mes "Bring me one proper dish? Bomber Steak, Lutie Cold Noodle, Fruit Mix, Clam Soup, Lucky Soup... anything a real cook made.";
+	next;
+	if (select("I'll bring a dish", "Not now") == 2)
+		close;
+	setquest 5263;
+	close;
+}
+
+// Purging the Land (5265-5268): 10 of one kind of Incarnation of Morocc (moc_fild20-22), counted in the quest log
+morocc_fut,185,48,4	script	Guard Officer#prs	707,{
+	if (!callfunc("F_PRSMoc_Open", "[Guard Officer]"))
+		end;
+	setarray .@kind$, "Valkyrie-type", "Clay-type", "Exorcist-type", "Ghost-type";
+	mes "[Guard Officer]";
+	if (callfunc("F_PRSMoc_Wait", 5269)) {
+		mes "Rest. The next patrol goes out in a few hours.";
+		close;
+	}
+	for (.@i = 0; .@i < 4; .@i++) {
+		if (isbegin_quest(5265 + .@i)) {
+			if (checkquest(5265 + .@i, HUNTING) == 2) {
+				mes "Ten " + .@kind$[.@i] + " Incarnations. The land breathes a little easier.";
+				PRS_moc_purge = (.@i + 1) % 4;
+				callfunc "F_PRSMoc_Done", 5265 + .@i, 5269;
+				close;
+			}
+			mes "Ten " + .@kind$[.@i] + " Incarnations of Morocc, in the desert east of the town (Sograt Desert and the Dimensional Gorge). Your quest log keeps count.";
+			close;
+		}
+	}
+	.@i = PRS_moc_purge;
+	mes "Satan Morroc is gone, but his Incarnations still walk the desert where he passed. While they're there, nobody hauls stone on that road.";
+	mes "This patrol: ten " + .@kind$[.@i] + " Incarnations of Morocc.";
+	next;
+	if (select("I'll go", "Not now") == 2)
+		close;
+	setquest 5265 + .@i;
+	close;
+}
+
+// ================================================================================================================
+// The Camp Chronicler: where the story stands (GMs: test shortcuts)
+// ================================================================================================================
+morocc_fut,142,50,4	script	Camp Chronicler#prs	4_M_SAGE_C,{
+	callfunc "F_PRSMoc_Sync";
+	mes "[Camp Chronicler]";
+	mes "I write down what happens to Morroc, so nobody forgets.";
+	if ($PRS_moc_story == 0)
+		mes "^0055FFSatan Morroc^000000 walks the Sograt Desert. The Continental Guard is gathering volunteers.";
+	else if ($PRS_moc_story == 1)
+		mes "^0055FFSatan Morroc^000000 was driven into the rift. The rebuilding has begun: " + callfunc("F_PRSMoc_Progress") + ".";
+	else
+		mes "^0055FFMorroc is rebuilt.^000000";
+	mes "Your part: " + (rebirth_moc_edq >= 8 ? "Continental Guard veteran" : (rebirth_moc_edq >= 4 ? "Continental Guard" : (rebirth_moc_edq >= 1 ? "volunteer" : "none yet"))) + ", " + ep14_3_mocrank + " contributions.";
+	if (getgmlevel() < 99)
+		close;
+	next;
+	switch (select("GM - Continental Guard step...", "GM - 30 Live Coal + 50 Glacial Heart", "GM - rebuilding +5", "GM - clear my mission waits", "GM - reset the story (world)", "Close")) {
+	case 1:
+		.@s = select("0 (not started)", "1 volunteer (3050)", "2 coal (3051)", "3 hearts (3052)", "4 guard, certificate (3053)", "6 skin (3055)", "7 reward choice (3056)", "8 done") - 1;
+		setarray .@step, 0, 1, 2, 3, 4, 6, 7, 8;
+		for (.@q = 3050; .@q <= 3056; .@q++)
+			if (checkquest(.@q) != -1)
+				erasequest .@q;
+		rebirth_moc_edq = .@step[.@s];
+		setarray .@log, 0, 3050, 3051, 3052, 3053, 3055, 3056, 3056;
+		if (.@log[.@s])
+			setquest .@log[.@s];
+		if (.@s == 7)
+			completequest 3056;
+		if (.@step[.@s] >= 4 && !countitem(7826))
+			getitem 7826, 1;	// Continental Guard Paper
+		if (.@step[.@s] == 6 && !countitem(7820))
+			getitem 7820, 1;	// Piece of Morocc Skin
+		mes "rebirth_moc_edq = " + rebirth_moc_edq;
+		close;
+	case 2:
+		getitem 7098, 30;
+		getitem 7561, 50;
+		close;
+	case 3:
+		callfunc "F_PRSMoc_Put", "$PRS_moc_rebuild", $PRS_moc_rebuild + 5;
+		if ($PRS_moc_story < 1)
+			callfunc "F_PRSMoc_Put", "$PRS_moc_story", 1;
+		callfunc "F_PRSMoc_Workers";
+		mes callfunc("F_PRSMoc_Progress");
+		close;
+	case 4:
+		for (.@q = 5251; .@q <= 5269; .@q++)
+			if (checkquest(.@q) != -1)
+				erasequest .@q;
+		PRS_moc_wood = 0;
+		PRS_moc_brick = 0;
+		mes "Missions cleared.";
+		close;
+	case 5:
+		callfunc "F_PRSMoc_Put", "$PRS_moc_story", 0;
+		callfunc "F_PRSMoc_Put", "$PRS_moc_rebuild", 0;
+		PRS_moc_final = 0;
+		callfunc "F_PRSMoc_Workers";
+		mes "World story reset (ruins, 0 contributions).";
+		close;
+	}
+	close;
+}
+
+// sr: registers with server_rules.txt (the client's capability handshake; docs/SERVER-MODS.md's ids)
+-	script	PRS_Mod_mocstory	-1,{
+	end;
+OnInit:
+	callfunc "F_PRS_ModCpp", "satan-morroc-story", 20261112;
+	end;
+}

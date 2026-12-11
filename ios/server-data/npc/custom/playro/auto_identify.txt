@@ -1,0 +1,43 @@
+//===== PlayRO ================================================================
+//= id (docs/modern/id.md): items come identified. One rule over our server's
+//= battle flag auto_identify (C++, playro_server 20261114):
+//=   on   every item comes identified (monster drops, boxes, MVP and quest
+//=        rewards, getitem / getitem2, @item2, the ground), and unidentified
+//=        items already in the bag, the cart and the Kafra storage are
+//=        identified as they load at login; turning it on also identifies
+//=        the bag of the character who turned it on, at once
+//=   off  rAthena's own behaviour for new items (equipment unidentified)
+//= On by default (conf/battle/player.conf). Kept in $PRS_auto_identify (the
+//= flag's value, 0 as -1; unset = the conf's). Server Rules > Quality of life.
+//= The Appraiser and Magnifiers stay (the Appraiser has its own switch).
+//= The client knows the mod as auto-identify (ServerCaps).
+//==============================================================================
+
+-	script	PlayRO_AutoIdentify	-1,{
+	end;
+
+OnInit:
+	if ($PRS_auto_identify)
+		setbattleflag "auto_identify", ($PRS_auto_identify == -1 ? 0 : $PRS_auto_identify);
+	callfunc "F_PRS_ModCpp", "auto-identify", 20261114;
+	if (getbattleflag("playro_server") >= 20261114)
+		callfunc "F_PRS_Rule", "auto_identify", "Quality of life", "toggle", 1, 0, 1, "",
+			"Items come identified", "flag:auto_identify", "F_PRS_AutoIdentifySet";
+	debugmes "PlayRO auto identify: " + getbattleflag("auto_identify");
+	end;
+}
+
+// F_PRS_AutoIdentifySet(<key>, <value>): the battle flag, kept in $PRS_auto_identify (F_PRS_RuleSet's); on: the
+// attached character's bag at once (the cart and the storage at the next login)
+function	script	F_PRS_AutoIdentifySet	{
+	.@v = getarg(1);
+	setbattleflag "auto_identify", .@v;
+	$PRS_auto_identify = 0;	// DELETE the row (on: the default): the next line INSERTs, written at once
+	if (.@v != 1)
+		$PRS_auto_identify = (.@v == 0 ? -1 : .@v);
+	.@n = 0;
+	if (.@v && playerattached())
+		.@n = identifyall(true);
+	debugmes "PlayRO auto identify: " + .@v + " (" + (playerattached() ? strcharinfo(0) : "server") + ")" + (.@n ? ", " + .@n + " identified" : "");
+	return;
+}

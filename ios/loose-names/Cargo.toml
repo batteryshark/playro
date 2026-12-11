@@ -1,0 +1,15 @@
+# The game folder's loose data/ file names as the game looks them up (CP949 bytes spelled as Latin-1 → Korean),
+# composed first (a copy to the phone may store them decomposed). Its own crate so its tests run on the Mac.
+[package]
+name = "loose-names"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+encoding_rs = "0.8"
+
+[target.'cfg(any(target_os = "ios", target_os = "macos"))'.dependencies]
+objc2 = "0.5.2"
+
+[workspace]

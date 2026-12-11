@@ -1,0 +1,247 @@
+//===== PlayRO ================================================================
+//= The Christmas event (xr): Server Settings > Gameplay > Christmas event
+//= (Off default / On, kept in $PRS_xmas_event: 1 on, no row off). On:
+//= rAthena's npc/events/xmas.txt (not loaded by the server; its content here)
+//= - Santa Porings (15) and Antonio (1, the false Santa with the stockings)
+//=   on 119 fields (Einbroch, Geffen, Glast Heim, Lighthalzen, Mjolnir, Morroc,
+//=   Payon, Prontera, Lutie, Comodo, Juno, Amatsu, Kunlun, Umbala, Niflheim,
+//=   Louyang, Hugel), Christmas Goblins (5) on prt_fild11, gef_fild11,
+//=   yuno_fild09, Christmas Jakks (5) in gef_dun01, Christmas Orcs (5) on
+//=   gef_fild02/03/10/14 and alde_dun02. Santa's Hat drops from all but
+//=   Antonio (rates as the monster data: Santa Poring 1%, the others 3%).
+//= - Father Christmas in Lutie (xmas_in) for the stocking quest (3 Red Socks
+//=   with Holes for a Gift Box Prototype), standing in for Lutie's Santa Claus.
+//= The monsters as rAthena's permanent spawns with dynamic mobs: the full count
+//= on a field while the player is on it (a killed one back within 5 s), gone
+//= from a field left empty, all gone (no loot) when the event is switched off.
+//= Applies at once and at OnInit, no restart or conf change. The snowy towns
+//= are the Keeper of Ages' Christmas towns (era_keeper.txt): the Settings row
+//= offers to turn them with the event.
+//= If the stock xmas.txt is loaded too (its Father Christmas is there), this
+//= one stands aside: no event twice.
+//==============================================================================
+
+-	script	PlayRO_Christmas	-1,{
+	end;
+OnInit:
+	// d57g: no loop limit for the set-up and the first clearing (with wx's and sd's fields 114 maps, the clearing's
+	// monster walk passed rAthena's command count: "infinity loop" at boot, the refill loop never started)
+	freeloop(1);
+	// npc/events/xmas.txt's spawns: class, count, maps (Santa Poring and Antonio share theirs)
+	.@f$ = "ein_fild03 ein_fild04 ein_fild06 ein_fild07 ein_fild08 ein_fild09 ein_fild10 "
+		+ "gef_fild00 gef_fild01 gef_fild02 gef_fild03 gef_fild04 gef_fild05 gef_fild07 gef_fild08 gef_fild09 gef_fild10 "
+		+ "gef_fild11 gef_fild12 gef_fild13 gef_fild14 glast_01 lhz_fild01 lhz_fild02 lhz_fild03 "
+		+ "mjolnir_01 mjolnir_02 mjolnir_03 mjolnir_04 mjolnir_05 mjolnir_06 mjolnir_07 mjolnir_08 mjolnir_09 mjolnir_10 "
+		+ "mjolnir_11 mjolnir_12 moc_fild01 moc_fild02 moc_fild03 moc_fild04 moc_fild05 moc_fild06 moc_fild07 moc_fild08 "
+		+ "moc_fild09 moc_fild10 moc_fild11 moc_fild12 moc_fild13 moc_fild14 moc_fild15 moc_fild16 moc_fild17 moc_fild18 "
+		+ "pay_fild01 pay_fild02 pay_fild03 pay_fild04 pay_fild05 pay_fild06 pay_fild07 pay_fild08 pay_fild09 pay_fild10 "
+		+ "pay_fild11 prt_fild00 prt_fild01 prt_fild02 prt_fild03 prt_fild04 prt_fild05 prt_fild06 prt_fild07 prt_fild08 "
+		+ "prt_fild09 prt_fild10 prt_fild11 xmas_fild01 cmd_fild01 cmd_fild02 cmd_fild03 cmd_fild04 cmd_fild05 cmd_fild06 "
+		+ "cmd_fild07 cmd_fild08 cmd_fild09 yuno_fild01 yuno_fild02 yuno_fild03 yuno_fild04 yuno_fild05 yuno_fild06 "
+		+ "yuno_fild07 yuno_fild08 yuno_fild09 yuno_fild11 yuno_fild12 ama_fild01 gon_fild01 um_fild01 um_fild02 um_fild03 "
+		+ "um_fild04 nif_fild01 nif_fild02 lou_fild01 hu_fild01 hu_fild04 hu_fild05 hu_fild07";
+	setarray .@cls, 1062, 1247, 1245, 1244, 1588;
+	setarray .@num, 15, 1, 5, 5, 5;
+	setarray .@where$, .@f$, .@f$, "prt_fild11 gef_fild11 yuno_fild09", "gef_dun01",
+		"gef_fild02 gef_fild03 gef_fild10 gef_fild14 alde_dun02";
+	// one entry a class on a map this server loads; .mapi$: the distinct maps
+	deletearray .e_map$; deletearray .e_cls; deletearray .e_num; deletearray .mapi$;
+	.n = 0;
+	.mn = 0;
+	.@skip = 0;
+	for (.@k = 0; .@k < getarraysize(.@cls); .@k++) {
+		explode(.@m$, .@where$[.@k], " ");
+		for (.@i = 0; .@i < getarraysize(.@m$); .@i++) {
+			if (getmapusers(.@m$[.@i]) < 0) {
+				.@skip++;
+				continue;
+			}
+			.e_map$[.n] = .@m$[.@i];
+			.e_cls[.n] = .@cls[.@k];
+			.e_num[.n] = .@num[.@k];
+			.n++;
+			if (inarray(.mapi$, .@m$[.@i]) < 0) {
+				.mapi$[.mn] = .@m$[.@i];
+				.mn++;
+			}
+		}
+		deletearray .@m$;
+	}
+	// the stock event loaded as well: it has the monsters and Father Christmas already
+	.stock = (getnpcid(0, "Santa2") ? 1 : 0);
+	debugmes "PlayRO christmas: " + .n + " spawns on " + .mn + " maps (" + .@skip + " maps not loaded)" + (.stock ? ", stock xmas.txt loaded: standing aside" : "") + "; event " + ($PRS_xmas_event ? "on" : "off");
+	callfunc "F_PRS_XmasApply";
+	// the fields with the player on them kept full (rAthena's respawn: 5 s at the least), the empty ones cleared
+	freeloop(1);
+	while (1) {
+		sleep 5000;
+		if (!$PRS_xmas_event || .stock)
+			continue;
+		for (.@j = 0; .@j < .mn; .@j++) {
+			.@m$ = .mapi$[.@j];
+			.@u = getmapusers(.@m$);
+			if (.@u <= 0 && !.out[.@j])
+				continue;
+			if (.@u <= 0) {
+				callfunc "F_PRS_XmasClear", .@m$;
+				.out[.@j] = 0;
+				continue;
+			}
+			.out[.@j] = 1;
+			for (.@i = 0; .@i < .n; .@i++) {
+				if (.e_map$[.@i] != .@m$)
+					continue;
+				.@have = callfunc("F_PRS_XmasCount", .@m$, .e_cls[.@i]);
+				if (.@have < .e_num[.@i])
+					monster .@m$, 0, 0, "--ja--", .e_cls[.@i], .e_num[.@i] - .@have;
+			}
+		}
+	}
+	end;
+}
+
+// F_PRS_XmasCount("<map>", <class>): the monsters of the class on the map (not summons)
+function	script	F_PRS_XmasCount	{
+	.@n = getmapunits(BL_MOB, getarg(0), .@g);
+	.@c = 0;
+	for (.@i = 0; .@i < .@n; .@i++) {
+		getunitdata .@g[.@i], .@d;
+		if (.@d[UMOB_CLASS] == getarg(1) && !.@d[UMOB_MASTERAID] && .@d[UMOB_HP] > 0)
+			.@c++;
+		deletearray .@d;
+	}
+	return .@c;
+}
+
+// F_PRS_XmasClear("<map>"): the event's monsters gone from the map, without loot
+function	script	F_PRS_XmasClear	{
+	.@m$ = getarg(0);
+	.@nl = getmapflag(.@m$, mf_nomobloot);
+	if (!.@nl)
+		setmapflag .@m$, mf_nomobloot;
+	.@n = getmapunits(BL_MOB, .@m$, .@g);
+	.@k = 0;
+	for (.@i = 0; .@i < .@n; .@i++) {
+		getunitdata .@g[.@i], .@d;
+		.@c = .@d[UMOB_CLASS];
+		if ((.@c == 1062 || .@c == 1247 || .@c == 1245 || .@c == 1244 || .@c == 1588) && !.@d[UMOB_MASTERAID] && .@d[UMOB_HP] > 0) {
+			unitkill .@g[.@i];
+			.@k++;
+		}
+		deletearray .@d;
+	}
+	if (!.@nl)
+		removemapflag .@m$, mf_nomobloot;
+	return .@k;
+}
+
+// F_PRS_XmasApply: the event as $PRS_xmas_event says (OnInit and Server Settings)
+function	script	F_PRS_XmasApply	{
+	if (getvariableofnpc(.stock, "PlayRO_Christmas"))
+		return;
+	if ($PRS_xmas_event) {
+		enablenpc "Father Christmas#playro";
+		disablenpc "Santa Claus";
+		debugmes "PlayRO christmas: on (the fields fill as the player comes)";
+		return;
+	}
+	disablenpc "Father Christmas#playro";
+	enablenpc "Santa Claus";
+	// d57g: every event map's monsters walked (Server Settings too): no loop limit while it clears
+	freeloop(1);
+	.@k = 0;
+	.@mn = getvariableofnpc(.mn, "PlayRO_Christmas");
+	for (.@j = 0; .@j < .@mn; .@j++) {
+		.@k += callfunc("F_PRS_XmasClear", getvariableofnpc(.mapi$[.@j], "PlayRO_Christmas"));
+		set getvariableofnpc(.out[.@j], "PlayRO_Christmas"), 0;
+	}
+	debugmes "PlayRO christmas: off, " + .@k + " event monsters gone";
+	freeloop(0);
+	return;
+}
+
+// F_PRS_XmasSet(<0/1>): Server Settings > Gameplay > Christmas event
+function	script	F_PRS_XmasSet	{
+	$PRS_xmas_event = getarg(0);
+	callfunc "F_PRS_XmasApply";
+	debugmes "PlayRO settings: christmas event " + ($PRS_xmas_event ? "on" : "off") + " (" + strcharinfo(0) + ")";
+	return;
+}
+
+// rAthena's npc/events/xmas.txt Father Christmas (the stocking quest), in place of Lutie's Santa Claus while it is on
+xmas_in,100,96,4	script	Father Christmas#playro	718,{
+	mes "[Santa Claus]";
+	if (xmas_npc == 0) set xmas_npc, 1; // For Lutie & Bard quest
+	if (#event_xmas > 0 && #event_xmas < 30) goto L_Start;
+	mes "Merry Christmas!";
+	if (Class == 0 || #event_xmas >= 30) close; // anti exploit protection
+	mes "I have a gift for you! Ho Ho Ho!";
+	getitem rand(664,667), 1; // one of 4 gift boxes
+	set #event_xmas, #event_xmas + 1;
+	close;
+
+L_Start:
+	mes "I'm having a bit of a problem...";
+	mes "Do you care to listen?";
+	next;
+	switch (select("Listen to Santa Claus.:Give Santa Claus proof.:Cancel.")) {
+	case 1:
+		mes "[Santa Claus]";
+		mes "My problem is this.";
+		mes "There seems to be a man out there that is impersonating me and spreading terror throughout the land.";
+		next;
+		mes "[Santa Claus]";
+		mes "Like the Grinch of legend, he's taking all the childrens' toys and keeping them for himself.";
+		next;
+		mes "[Santa Claus]";
+		mes "I'm too busy here creating my batch of toys for next year, so I can't go out and find him myself. So I would like you to go out and destroy this man for me.";
+		next;
+		mes "[Santa Claus]";
+		mes "He has in his posession one of my magic sacks, however, so he will escape into it to another place each time you attack him.";
+		next;
+		mes "[Santa Claus]";
+		mes "However, in his haste, he tends to drop things. If by chance he drops one of his Stockings With Holes that he uses to steal the poor childrens' toys, pick it up.";
+		next;
+		mes "[Santa Claus]";
+		mes "If you collect 3 of these, I will give you a prototype mystery box that I've been keeping around the lab. It spits out random presents and saves me a ton of work.";
+		close;
+	case 2:
+		mes "[Santa Claus]";
+		if (countitem(7034) < 3) {
+			mes "You don't have enough socks as proof. Go take down those evil Santas and get more for me and I'll reward you.";
+			close;
+		}
+		delitem 7034, 3;
+		mes "Seems you've been doing a good job of taking down those fake Santas. Keep it up!";
+		next;
+		getitem 644, 1; // Gift Box Prototype
+		set #event_xmas, #event_xmas + 1;
+		mes "[Santa Claus]";
+		mes "There's your reward. If you get 3 more, I'll give you another. Hope you get a good item.";
+		close;
+	}
+	mes "[Santa Claus]";
+	mes "I see. Well, at the very least we shall meet again on Christmas morning.";
+	close;
+
+OnInit:
+	if (!$PRS_xmas_event || getnpcid(0, "Santa2"))
+		disablenpc strnpcinfo(0);
+	end;
+}
+
+// sr: F_PRS_XmasRule(<key>, <value>): the rule's setter (server_rules.txt's F_PRS_RuleSet)
+function	script	F_PRS_XmasRule	{
+	callfunc "F_PRS_XmasSet", getarg(1);
+	return;
+}
+
+// sr: registers with server_rules.txt (the client's capability handshake; docs/SERVER-MODS.md's ids)
+-	script	PRS_Mod_xmas	-1,{
+	end;
+OnInit:
+	callfunc "F_PRS_Mod", "xmas-event", 1;
+	callfunc "F_PRS_Rule", "xmas_event", "Events", "toggle", 0, 0, 1, "", "Christmas event", "var:$PRS_xmas_event",
+		"F_PRS_XmasRule";
+	end;
+}

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PlayRO for Android (docs/modern/and.md). versionCode / versionName and the SDK levels are set by android/build.sh
+     (aapt2 link: version-code from the build, min-sdk 31 = Android 12, target-sdk ANDROID_TARGET_SDK). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.batteryshark.playro">
+
+    <!-- the game talks to its own in-process servers on 127.0.0.1 (a socket needs INTERNET); the optional cloud save -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- optional (asked only when the game files are not found): the game files in Download/PlayRO, a folder any file
+         manager or USB copy reaches; without it they go in Android/data/com.batteryshark.playro/files/game -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <uses-feature android:glEsVersion="0x00030000" android:required="true" />
+    <uses-feature android:name="android.hardware.vulkan.version" android:version="0x401000" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.hardware.gamepad" android:required="false" />
+
+    <application
+        android:label="PlayRO"
+        android:icon="@mipmap/ic_launcher"
+        android:hasCode="true"
+        android:extractNativeLibs="true"
+        android:allowBackup="false"
+        android:appCategory="game"
+        android:isGame="true"
+        android:theme="@style/PlayRO">
+        <activity
+            android:name=".PlayROActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:screenOrientation="sensorLandscape"
+            android:resizeableActivity="false"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|layoutDirection|locale"
+            android:windowSoftInputMode="adjustNothing|stateHidden">
+            <meta-data android:name="android.app.lib_name" android:value="playro" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

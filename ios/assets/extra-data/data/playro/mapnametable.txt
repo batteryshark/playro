@@ -1,0 +1,317 @@
+// PlayRO era maps (Server Settings > Era): Classic Payon, Ruined Morroc; rows added to the archive's mapnametable.txt
+payo2.rsw#Payon Town (Classic)#
+pa2_in01.rsw#Inside Payon (Classic)#
+morocc_fut.rsw#Morroc (Ruined)#
+// PlayRO d50 (Keeper of Ages): Classic Izlude and Alberta, the Christmas towns
+izlude_old.rsw#Izlude (Classic)#
+alberta_old.rsw#Alberta (Classic)#
+prt_xmas.rsw#Prontera (Christmas)#
+gef_xmas.rsw#Geffen (Christmas)#
+alb_xmas.rsw#Alberta (Christmas)#
+alde_xmas.rsw#Al De Baran (Christmas)#
+prt_chxmas.rsw#Prontera Church (Christmas)#
+// PlayRO d57: every map the server loads that the English table has no name for (the tracker, the world map and
+// the HUD showed the raw id, e.g. ba_pw02). Instance names from rAthena's instance_db where it has one; the rest a
+// hand list (newer episodes the translation has not reached); where the PlayRO warper (warp_destinations.txt) names a map, its name
+1@20cn1.rsw#Anniversary Hall 1#
+1@20cn2.rsw#Anniversary Hall 2#
+1@4cdn.rsw#Fourth Job Trial - Cardinal#
+1@4drk.rsw#Fourth Job Trial - Dragon Knight#
+1@4igd.rsw#Fourth Job Trial - Inquisitor (Guard)#
+1@4inq.rsw#Fourth Job Trial - Inquisitor#
+1@4mag.rsw#Fourth Job Trial - Arch Mage#
+1@4mst.rsw#Fourth Job Trial - Meister#
+1@4sac.rsw#Fourth Job Trial - Imperial Guard#
+1@4tro.rsw#Fourth Job Trial - Troubadour#
+1@4win.rsw#Fourth Job Trial - Windhawk#
+1@adv.rsw#High Priest's Villa#
+1@advs.rsw#Villa of Deception#
+1@ba_go.rsw#Varmundt's Mansion - Memory#
+1@bamn.rsw#Twilight Garden#
+1@bamq.rsw#Hey! Sweety#
+1@ch1a.rsw#Chaos Geffen Instance A#
+1@ch1b.rsw#Chaos Geffen Instance B#
+1@ch_t.rsw#Constellation Tower#
+1@ch_u.rsw#Sunken Tower#
+1@dime.rsw#Dimensional Rift#
+1@ep21a.rsw#Episode 21 Instance A#
+1@ep21b.rsw#Episode 21 Instance B#
+1@ep21c.rsw#Episode 21 Instance C#
+1@exds.rsw#Abyss Expedition - Desert#
+1@exhn.rsw#Abyss Expedition - Hunting Ground#
+1@exnw.rsw#Abyss Expedition - Northwest#
+1@exse.rsw#Abyss Expedition - Southeast#
+1@exsh.rsw#Deep Forest#
+1@exsr.rsw#Abyss Expedition - Shrine#
+1@f_lake.rsw#Frozen Lake#
+1@ge_sn.rsw#Geffen Night Arena#
+1@ghg.rsw#Water Garden#
+1@gl_he2.rsw#Old Glast Heim (Challenge Mode 2)#
+1@herbs.rsw#Hidden Flower Garden#
+1@iwp.rsw#Iwin Patrol#
+1@jorchs.rsw#Confused Snake's Nest#
+1@jorlab.rsw#Bagot Laboratory#
+1@lost.rsw#Farm Lost in Time#
+1@mdtem.rsw#Memorial Temple#
+1@mjo1.rsw#Airship Crash#
+1@mjo2.rsw#Airship Crash 2#
+1@nyr.rsw#Wolves Gathering Place#
+1@odin.rsw#Odin's Shrine#
+1@oz.rsw#Oz Labyrinth#
+1@pdb.rsw#Prontera Dungeon Basement#
+1@slug.rsw#Slug Nest#
+1@spa2.rsw#Tomb of Remorse#
+1@tcamp.rsw#Thor Military Base#
+1@thts.rsw#Thanatos Tower#
+1@twas.rsw#Twilight Arena#
+1@twbs.rsw#Twilight Base#
+1@twbs2.rsw#Twilight Base 2#
+1@twig.rsw#World Tree Twig#
+1@twsd.rsw#Twilight Sanctuary#
+1@vrac1.rsw#Varmundt's Illusion - Academy 1#
+1@vrac2.rsw#Varmundt's Illusion - Academy 2#
+1@vrcas.rsw#Varmundt's Illusion - Castle#
+1@vrclo.rsw#Varmundt's Illusion - Clock Tower#
+1@vrev.rsw#Varmundt's Illusion - Event Hall#
+1@vrgen.rsw#Varmundt's Illusion - Geffen#
+1@vrhha.rsw#Varmundt's Illusion - Hall#
+1@vrpo.rsw#Varmundt's Illusion - Port#
+1@vrpop.rsw#Varmundt's Illusion - Population 1#
+1@vrsn.rsw#Varmundt's Illusion - Sanctuary#
+1@whl.rsw#Airship Destruction#
+1@wtgs.rsw#World Tree Guardian Shrine#
+2009rwc_01.rsw#Ragnarok World Championship 2009 - Arena 1#
+2009rwc_02.rsw#Ragnarok World Championship 2009 - Arena 2#
+2009rwc_03.rsw#Ragnarok World Championship 2009 - Arena 3#
+2009rwc_04.rsw#Ragnarok World Championship 2009 - Arena 4#
+2009rwc_05.rsw#Ragnarok World Championship 2009 - Arena 5#
+2009rwc_06.rsw#Ragnarok World Championship 2009 - Arena 6#
+2009rwc_07.rsw#Ragnarok World Championship 2009 - Arena 7#
+2009rwc_08.rsw#Ragnarok World Championship 2009 - Arena 8#
+2009rwc_f01.rsw#Ragnarok World Championship 2009 - Final#
+2012rwc_01.rsw#Ragnarok World Championship 2012 - Arena 1#
+2012rwc_02.rsw#Ragnarok World Championship 2012 - Arena 2#
+2012rwc_03.rsw#Ragnarok World Championship 2012 - Arena 3#
+2012rwc_04.rsw#Ragnarok World Championship 2012 - Arena 4#
+2012rwc_05.rsw#Ragnarok World Championship 2012 - Arena 5#
+2012rwc_06.rsw#Ragnarok World Championship 2012 - Arena 6#
+2012rwc_07.rsw#Ragnarok World Championship 2012 - Arena 7#
+2012rwc_08.rsw#Ragnarok World Championship 2012 - Arena 8#
+2025arena1.rsw#2025 Arena 1#
+2025arena2.rsw#2025 Arena 2#
+2025arena3.rsw#2025 Arena 3#
+2025arena4.rsw#2025 Arena 4#
+2025arena5.rsw#2025 Arena 5#
+25ros03_01.rsw#2025 Event Hall#
+2@ch_t.rsw#Constellation Tower 2#
+2@exds.rsw#Abyss Expedition - Desert 2#
+2@mdtem.rsw#Memorial Temple 2#
+2@nyr.rsw#Sanctuary Purification#
+2@thts.rsw#Thanatos Tower 2#
+2@vrclo.rsw#Varmundt's Illusion - Clock Tower 2#
+2@vrpop.rsw#Varmundt's Illusion - Population 2#
+3@ch_t.rsw#Constellation Tower 3#
+3@thts.rsw#Thanatos Tower 3#
+3@vrpop.rsw#Varmundt's Illusion - Population 3#
+4@thts.rsw#Thanatos Tower 4#
+5@thts.rsw#Thanatos Tower 5#
+6@thts.rsw#Thanatos Tower 6#
+7@thts.rsw#Thanatos Tower 7#
+8@thts.rsw#Thanatos Tower 8#
+air_if.rsw#Airship (Interior)#
+airplane2.rsw#Airship 2#
+alde_tt02.rsw#Al De Baran Clock Tower Hall 2#
+alde_tt03.rsw#Al De Baran Clock Tower Hall 3#
+amicitia1.rsw#Abandoned Lab Amicitia - Comprehensive Lab#
+amicitia2.rsw#Abandoned Lab Amicitia - Intensive Culture Room#
+ant_d02_i.rsw#Illusion of Twins#
+ba_2whs01.rsw#Upper Floor of Tartaros Storage#
+ba_2whs02.rsw#Lower Floor of Tartaros Storage#
+ba_bath.rsw#Large Bath Meditathio#
+ba_chess.rsw#Varmundt's Mansion - Chess Room#
+ba_go.rsw#Varmundt's Mansion - Gallery#
+ba_in01.rsw#Varmundt's Mansion - Inside#
+ba_lib.rsw#Library Memory Corridor#
+ba_lost.rsw#Lost Farm Valley#
+ba_maison.rsw#Varmundt's Mansion#
+ba_pw01.rsw#1st Power Plant#
+ba_pw02.rsw#Sewage Treatment Plant#
+ba_pw03.rsw#2nd Power Plant#
+bl_death.rsw#Death Rune#
+bl_depth1.rsw#Rune Depths 1#
+bl_depth2.rsw#Rune Depths 2#
+bl_grass.rsw#Grass Rune#
+bl_ice.rsw#Ice Rune#
+bl_lava.rsw#Fire Rune#
+bl_soul.rsw#Soul Rune#
+bl_temple.rsw#Rune Temple#
+bl_venom.rsw#Venom Rune#
+ch1_dw.rsw#Chaos Geffen - Dark Way#
+ch1_gef_in.rsw#Chaos Geffen - Inside#
+ch1_geffen.rsw#Chaos Geffen#
+ch1_gfn01.rsw#Chaos Geffen Field 1#
+ch1_gfn03.rsw#Chaos Geffen Field 3#
+ch1_que01.rsw#Chaos Geffen - Quest Room#
+ch1_sf01.rsw#Chaos Geffen - Secret Field 1#
+ch1_sf02.rsw#Chaos Geffen - Secret Field 2#
+ch1_sf03.rsw#Chaos Geffen - Secret Field 3#
+ch1_vrgef1.rsw#Chaos Geffen - Illusion 1#
+ch1_vrgef2.rsw#Chaos Geffen - Illusion 2#
+ch1fild1.rsw#Chaos Field#
+ch1zero1.rsw#Chaos Zero 1#
+ch1zero2.rsw#Chaos Zero 2#
+ch1zero3.rsw#Chaos Zero 3#
+ch1zero4.rsw#Chaos Zero 4#
+clock_01.rsw#Clock Tower Unknown Basement#
+cmd_bhole.rsw#Comodo Black Hole#
+ein_dun03.rsw#Einbroch Dungeon 3#
+evt_mobroom.rsw#Event Monster Room#
+evt_swar_b.rsw#Event Siege - Blue#
+evt_swar_r.rsw#Event Siege - Red#
+evt_swar_s.rsw#Event Siege - Spectators#
+evt_swar_t.rsw#Event Siege - Town#
+for_dun01.rsw#Hall of Life 1#
+for_dun02.rsw#Hall of Life 2#
+force_4-1.rsw#Izlude Arena - Level 80#
+force_5-1.rsw#Izlude Arena - Acolyte#
+grademk.rsw#Enchant Grade Workshop#
+gw_fild01.rsw#Grey Wolf Forest 1#
+gw_fild02.rsw#Grey Wolf Forest 2#
+hem_dun01.rsw#Hemlock Dungeon 1#
+hem_dun02.rsw#Hemlock Dungeon 2#
+hem_fild.rsw#Hemlock Field#
+hero_dun1.rsw#Hero's Trace - Dungeon#
+hero_ent1.rsw#Hero's Trace - Entrance 1#
+hero_ent2.rsw#Hero's Trace - Entrance 2#
+hero_ent3.rsw#Hero's Trace - Entrance 3#
+hero_in1.rsw#Hero's Trace - Inside 1#
+hero_in2.rsw#Hero's Trace - Inside 2#
+hero_in3.rsw#Hero's Trace - Inside 3#
+hero_in4.rsw#Hero's Trace - Inside 4#
+hero_lb.rsw#Hero's Trace - Lobby#
+hero_out1.rsw#Hero's Trace - Outskirts 1#
+hero_out2.rsw#Hero's Trace - Outskirts 2#
+hero_out3.rsw#Hero's Trace - Outskirts 3#
+hero_out4.rsw#Hero's Trace - Outskirts 4#
+hero_tra.rsw#Hero's Trace - Training Ground#
+herosria.rsw#Herosria#
+httyd_01.rsw#Dragon Isle 1#
+httyd_02.rsw#Dragon Isle 2#
+icas_in.rsw#Ice Castle - Inside#
+icas_in2.rsw#Ice Castle - Inside 2#
+icecastle.rsw#Ice Castle#
+iz_d04_i.rsw#Illusion of Underwater - Deep Sea Cave 1#
+iz_d05_i.rsw#Illusion of Underwater - Deep Sea Cave 2#
+iz_in_a.rsw#Izlude Inside (Copy A)#
+iz_in_b.rsw#Izlude Inside (Copy B)#
+iz_in_c.rsw#Izlude Inside (Copy C)#
+iz_in_d.rsw#Izlude Inside (Copy D)#
+jalbe_in.rsw#Jormungandr - Alberta Inside#
+job3_sha01.rsw#Shadow Chaser Job Room#
+job4_bio.rsw#Fourth Job Room - Biolo#
+job4_mag.rsw#Fourth Job Room - Arch Mage#
+job4_tro.rsw#Fourth Job Room - Troubadour#
+jor_ab01.rsw#Abandoned Pit Floor 1#
+jor_ab02.rsw#Abandoned Pit Floor 2#
+jor_albe.rsw#Jormungandr - Alberta#
+jor_back1.rsw#Frozen Scale Hill#
+jor_back2.rsw#Frozen Scale Plains#
+jor_back3.rsw#Frozen Scale Glacier#
+jor_back4.rsw#Frozen Scale Fields 4#
+jor_back5.rsw#Frozen Scale Fields 5#
+jor_back6.rsw#Frozen Scale Fields 6#
+jor_base.rsw#Jormungandr - Base#
+jor_crk.rsw#Jormungandr - Crack#
+jor_crk_p.rsw#Jormungandr - Crack (Party)#
+jor_dun01.rsw#Snake God's Warmth 1st Floor#
+jor_dun02.rsw#Snake God's Warmth 2nd Floor#
+jor_dun03.rsw#Snake God's Warmth 3rd Floor#
+jor_maze.rsw#Jormungandr - Maze#
+jor_mbase.rsw#Jormungandr - Main Base#
+jor_nest.rsw#Jormungandr - Nest#
+jor_que.rsw#Jormungandr - Quest Room#
+jor_raise1.rsw#Jormungandr - Rise 1#
+jor_raise2.rsw#Jormungandr - Rise 2#
+jor_root1.rsw#Jormungandr - Root 1#
+jor_root2.rsw#Jormungandr - Root 2#
+jor_root3.rsw#Jormungandr - Root 3#
+jor_safty1.rsw#Jormungandr - Safe Zone 1#
+jor_safty2.rsw#Jormungandr - Safe Zone 2#
+jor_sanct.rsw#Jormungandr - Sanctuary#
+jor_sklf1.rsw#Jormungandr - Skull Field 1#
+jor_sklf2.rsw#Jormungandr - Skull Field 2#
+jor_tail.rsw#Frozen Tail#
+jor_tmple1.rsw#Jormungandr - Temple 1#
+jor_tmple2.rsw#Jormungandr - Temple 2#
+jor_twice.rsw#Jormungandr - Twice#
+jor_twig.rsw#Jormungandr - Twig#
+luna_sf1.rsw#Luna Secret Field 1#
+luna_sf2.rsw#Luna Secret Field 2#
+mbase_in.rsw#Main Base - Inside#
+memohall.rsw#Memorial Hall#
+mjo_wst01.rsw#Mt. Mjolnir West#
+moc_akhet.rsw#Morroc - Akhet#
+mu_fild01.rsw#Mu Field 1#
+n_castle.rsw#Novice Castle#
+nakhyang.rsw#Nakhyang#
+new_event.rsw#Event Hall#
+nguild_alde.rsw#Novice Guild Castle - Al De Baran#
+nguild_gef.rsw#Novice Guild Castle - Geffen#
+nguild_pay.rsw#Novice Guild Castle - Payon#
+nguild_prt.rsw#Novice Guild Castle - Prontera#
+nif_dun01.rsw#Niflheim Dungeon - 1st Floor#
+nif_dun02.rsw#Niflheim Dungeon - 2nd Floor#
+nif_fild03.rsw#Niflheim Field 3#
+niflxmas.rsw#Niflheim (Christmas)#
+oz_dun01.rsw#Oz Labyrinth Floor 1#
+oz_dun02.rsw#Oz Labyrinth Floor 2#
+pprontera.rsw#Prontera (Event)#
+prt_elib.rsw#Prontera Library (Illusion)#
+prt_mk.rsw#Prontera Market#
+que_sign01.rsw#The Sign - Quest Room#
+que_thr.rsw#Thor Volcano - Quest Room#
+ra_pol01.rsw#Rachel Police Station#
+rag_fes.rsw#Ragnarok Festival#
+rag_fes_a.rsw#Ragnarok Festival (Arena)#
+sch_lab.rsw#Schwarzwald Laboratory#
+sp_rudus4.rsw#Rudus Dungeon 4#
+t_garden.rsw#Garden of Time#
+te_aldecas1.rsw#Kafragarten 1 (Training Castle)#
+te_aldecas2.rsw#Kafragarten 2 (Training Castle)#
+te_aldecas3.rsw#Kafragarten 3 (Training Castle)#
+te_aldecas4.rsw#Kafragarten 4 (Training Castle)#
+te_aldecas5.rsw#Kafragarten 5 (Training Castle)#
+tra_fild.rsw#Training Zone#
+tra_fild01.rsw#Training Zone 1#
+tra_fild02.rsw#Training Zone 2#
+tra_fild03.rsw#Training Zone 3#
+tur_d04ia.rsw#Turtle Island Dungeon 4 (A)#
+tur_d04ib.rsw#Turtle Island Dungeon 4 (B)#
+uknw_ruin.rsw#Unknown Ruins#
+uknw_ruin2.rsw#Unknown Ruins 2#
+verus02_a.rsw#Verus - Laboratory Annex A#
+verus02_b.rsw#Verus - Laboratory Annex B#
+vr_bob.rsw#Illusion - Bob's Room#
+vr_cas.rsw#Illusion - Castle#
+vr_clo1.rsw#Illusion - Clock Tower 1#
+vr_clo2.rsw#Illusion - Clock Tower 2#
+vr_gen.rsw#Illusion - Geffen#
+vr_po.rsw#Illusion - Port#
+vr_pop1.rsw#Illusion - Population 1#
+vr_pop2.rsw#Illusion - Population 2#
+vr_pop3.rsw#Illusion - Population 3#
+wolfvill.rsw#Wolf Village#
+ygg_edge.rsw#Yggdrasil - Edge#
+ygg_fruit.rsw#Yggdrasil - Fruit#
+ygg_roots.rsw#Yggdrasil - Roots#
+// PlayRO sd: the English table names these twice and its later "Alpha Maps" rows win ("Morroc Field", "Prontera
+// Field"): their own names back (Sograt Desert 4 loads again: map_conf.append.txt, docs/modern/sd.md)
+moc_fild01.rsw#Sograt Desert F1#
+moc_fild02.rsw#Sograt Desert F2#
+moc_fild03.rsw#Sograt Desert F3#
+moc_fild04.rsw#Sograt Desert F4#
+prt_fild00.rsw#Prontera Field 0#
+prt_fild01.rsw#Prontera Field 1#
+prt_fild03.rsw#Prontera Field 3#
+prt_fild04.rsw#Prontera Field 4#
+prt_fild05.rsw#Prontera Field 5#

@@ -1,0 +1,349 @@
+//===== PlayRO ================================================================
+//= The Keeper of Ages (d50, TODO 27): the towns' eras, out of Server Settings.
+//= One registry: an era is a switch (Off/On, kept in $PRS_era_<key>: 1 on,
+//= no row off; the d48/d49 names, unchanged) with one or more town routes;
+//= a route is a town (base map) that an alternate map stands in for while
+//= the era is on, through the server's map redirect (setmapredirect: every
+//= arrival on the town, from a field exit, the warper, a Kafra teleport, a
+//= save point, @go or a login, goes to the alternate map; the anchors send a
+//= road in to the alternate map's own exit; setmapredirectcell keeps the
+//= arrival's own cell, shifted, on a town drawn on the same frame). Off: the
+//= alternate map (and its extra maps, e.g. old Payon's palace) lead back.
+//= Adding an era: one F_ERA_Add and its F_ERA_Route lines in OnInit below
+//= (plus the map, its NPCs and its time-rift pair elsewhere).
+//=
+//= Two eras on the same town: the higher priority wins (the Christmas towns
+//= over Classic Alberta: Christmas Alberta is the classic layout in snow),
+//= and the other alternate map then leads to the winner.
+//= The time-rift pair: the alternate side's NPC (always there) sends a
+//= player across to today's town once (@playro_cross); today's side (the
+//= route's "twin") is enabled only while that route is the town's era.
+//= The warper: an alternate map unlocks its town, and the town's row says
+//= which era it leads to.
+//=
+//= GM level $@PRS_MinGM (99, Server Settings) turns them; anyone else sees
+//= them. Applies at once and again at OnInit (no restart). The Keeper stands
+//= beside Server Settings in Prontera; GMs also reach him from every warper.
+//==============================================================================
+
+-	script	PlayRO_Eras	-1,{
+	end;
+OnInit:
+	deletearray $@ERA_key$; deletearray $@ERA_title$; deletearray $@ERA_off$; deletearray $@ERA_on$;
+	deletearray $@ERA_desc$; deletearray $@ERA_prio;
+	deletearray $@ERA_r_era; deletearray $@ERA_r_base$; deletearray $@ERA_r_alt$; deletearray $@ERA_r_x; deletearray $@ERA_r_y;
+	deletearray $@ERA_r_hx; deletearray $@ERA_r_hy; deletearray $@ERA_r_exempt$; deletearray $@ERA_r_anch$;
+	deletearray $@ERA_r_keep; deletearray $@ERA_r_sx; deletearray $@ERA_r_sy; deletearray $@ERA_r_extra$;
+	deletearray $@ERA_r_twin$; deletearray $@ERA_r_wname$;
+	$@ERA_n = 0;
+	$@ERA_rn = 0;
+
+	// F_ERA_Add "<key>", "<title>", "<off state>", "<on state>", <priority>, "<description>"
+	// F_ERA_Route "<base>", "<alternate>", <x>, <y> (default cell on the alternate), <home x>, <home y> (on the base),
+	//    "<maps not redirected from>", "<anchors: base x,y,alternate x,y,...>", <keep cell 0/1>, <shift x>, <shift y>,
+	//    "<extra alternate maps>", "<today's twin NPC>", "<warper row>"
+	// (each route belongs to the era added last)
+
+	// d48: Classic Payon (old_payon.txt; the rathena.org "Old Payon 1.0" maps)
+	callfunc "F_ERA_Add", "payon", "Payon", "Current", "Classic", 1,
+		"^0055FFClassic^000000: the old, pre-revamp Payon (with its palace, pub and inn); every road, warp, Kafra teleport and save point in Payon leads there. ^0055FFCurrent^000000: today's Payon. A Mysterious Man in old Payon sends you to today's Payon for its job quests and shops.";
+	callfunc "F_ERA_Route", "payon", "payo2", 100, 110, 179, 100, "payon payon_in01 payon_in03",
+		"122,31,90,29, 265,92,186,69, 19,143,21,151, 228,326,175,185", 0, 0, 0, "pa2_in01", "Mysterious Man#prc_today", "Payon (Classic)";
+
+	// d49: Ruined Morroc (ruined_morocc.txt; Episode 12, iRO Dec 2008)
+	callfunc "F_ERA_Add", "morocc", "Morroc", "Current", "Ruined", 1,
+		"^0055FFRuined^000000: the town the day after Satan Morroc woke (Episode 12): rubble around a crater, a refugee camp with the Kafra, traders and refiners; every way into Morroc leads there. ^0055FFCurrent^000000: today's Morroc. A Mysterious Man in the ruins sends you to today's Morroc (its houses, inn and quests).";
+	callfunc "F_ERA_Route", "morocc", "morocc_fut", 160, 60, 156, 93, "morocc morocc_in",
+		"160,20,160,20, 160,294,160,294, 30,290,30,290, 27,164,27,164, 296,207,296,207", 0, 0, 0, "", "Mysterious Man#prm_today", "Morroc (Ruined)";
+
+	// d50: Classic Izlude (era_towns.txt; iRO Dec 2008): 268x268, today's town drawn 32 rows further north.
+	// Not from the novice academy and intro maps (a novice leaving them stays in today's Izlude)
+	callfunc "F_ERA_Add", "izlude", "Izlude", "Current", "Classic", 1,
+		"^0055FFClassic^000000: Izlude as it was in 2008, the small island town with the airship dock in its south-east corner; every way into Izlude leads there (the novice academy keeps today's). ^0055FFCurrent^000000: today's Izlude. A Mysterious Man by the old fountain sends you to today's Izlude (its academy, arena and harbour).";
+	callfunc "F_ERA_Route", "izlude", "izlude_old", 128, 114, 128, 98,
+		"iz_ac01 iz_ac02 iz_int iz_int01 iz_int02 iz_int03 iz_int04 iz_ng01 int_land int_land01 int_land02 int_land03 int_land04",
+		"24,98,35,78, 112,179,113,147, 52,168,52,136, 128,98,145,145, 210,161,212,129, 200,73,202,56, 195,212,176,182",
+		1, 0, -32, "", "Mysterious Man#era_izl_today", "Izlude (Classic)";
+
+	// d50: Classic Alberta (iRO Dec 2008): the same frame, without the north-east quarter
+	callfunc "F_ERA_Add", "alberta", "Alberta", "Current", "Classic", 1,
+		"^0055FFClassic^000000: Alberta as it was in 2008, before its north-east quarter was built; every way into Alberta leads there. ^0055FFCurrent^000000: today's Alberta. While the ^0055FFChristmas towns^000000 are on, Alberta is Christmas Alberta (the classic town in snow) either way. A Mysterious Man by the Kafra sends you to today's Alberta.";
+	callfunc "F_ERA_Route", "alberta", "alberta_old", 117, 56, 117, 56, "", "192,216,195,150", 1, 0, 0, "",
+		"Mysterious Man#era_alb_today", "Alberta (Classic)";
+
+	// d50: the Christmas towns (iRO Dec 2008 Christmas patch): Prontera (and its church), Geffen, Alberta, Al De Baran
+	// in snow, on the same frames. Priority 2: over Classic Alberta
+	callfunc "F_ERA_Add", "xmas", "Christmas towns", "Off", "On", 2,
+		"^0055FFOn^000000: Prontera (and its church), Geffen, Alberta and Al De Baran in snow, as at Christmas 2008, with Lutie's music; every way into them leads there, to the same spot. Christmas Alberta is the classic Alberta in snow: it wins over the Alberta setting. ^0055FFOff^000000: the towns as they are. A Snowman in each sends you to the town without snow.";
+	callfunc "F_ERA_Route", "prontera", "prt_xmas", 156, 191, 156, 191, "", "", 1, 0, 0, "", "Snowman#era_prt_today", "Prontera (Christmas)";
+	callfunc "F_ERA_Route", "prt_church", "prt_chxmas", 100, 60, 100, 60, "", "", 1, 0, 0, "", "", "";
+	callfunc "F_ERA_Route", "geffen", "gef_xmas", 119, 66, 119, 66, "", "", 1, 0, 0, "", "Snowman#era_gef_today", "Geffen (Christmas)";
+	callfunc "F_ERA_Route", "alberta", "alb_xmas", 117, 56, 117, 56, "", "192,216,195,150", 1, 0, 0, "", "Snowman#era_alb_today", "Alberta (Christmas)";
+	callfunc "F_ERA_Route", "aldebaran", "alde_xmas", 140, 131, 140, 131, "", "", 1, 0, 0, "", "Snowman#era_alde_today", "Al De Baran (Christmas)";
+
+	// sr: each era is a World rule of server_rules.txt's registry (the Server Rules page and the handshake)
+	for (.@e = 0; .@e < $@ERA_n; .@e++)
+		callfunc "F_PRS_Rule", "era_" + $@ERA_key$[.@e], "World", "toggle", 0, 0, 1, "", $@ERA_title$[.@e] + " - " + $@ERA_on$[.@e],
+			"var:$PRS_era_" + $@ERA_key$[.@e], "F_ERA_RuleSet";
+
+	callfunc "F_ERA_Apply";
+	// again once every OnInit ran (their order is not the files'): the warper's tables are made in its own OnInit
+	sleep 1000;
+	callfunc "F_ERA_Apply";
+	end;
+}
+
+function	script	F_ERA_Add	{
+	.@e = $@ERA_n;
+	$@ERA_key$[.@e] = getarg(0);
+	$@ERA_title$[.@e] = getarg(1);
+	$@ERA_off$[.@e] = getarg(2);
+	$@ERA_on$[.@e] = getarg(3);
+	$@ERA_prio[.@e] = getarg(4);
+	$@ERA_desc$[.@e] = getarg(5);
+	$@ERA_n++;
+	return;
+}
+
+function	script	F_ERA_Route	{
+	.@r = $@ERA_rn;
+	if (getmapusers(getarg(1)) < 0) {	// the alternate map is not loaded by this server
+		debugmes "PlayRO era: " + getarg(1) + " is not loaded; " + getarg(0) + " keeps today's town";
+		return;
+	}
+	$@ERA_r_era[.@r] = $@ERA_n - 1;
+	$@ERA_r_base$[.@r] = getarg(0);
+	$@ERA_r_alt$[.@r] = getarg(1);
+	$@ERA_r_x[.@r] = getarg(2);
+	$@ERA_r_y[.@r] = getarg(3);
+	$@ERA_r_hx[.@r] = getarg(4);
+	$@ERA_r_hy[.@r] = getarg(5);
+	$@ERA_r_exempt$[.@r] = getarg(6);
+	$@ERA_r_anch$[.@r] = getarg(7);
+	$@ERA_r_keep[.@r] = getarg(8);
+	$@ERA_r_sx[.@r] = getarg(9);
+	$@ERA_r_sy[.@r] = getarg(10);
+	$@ERA_r_extra$[.@r] = getarg(11);
+	$@ERA_r_twin$[.@r] = getarg(12);
+	$@ERA_r_wname$[.@r] = getarg(13);
+	$@ERA_rn++;
+	return;
+}
+
+// F_ERA_On(<era>): 1 when the era is on
+function	script	F_ERA_On	{
+	return (getd("$PRS_era_" + $@ERA_key$[getarg(0)]) ? 1 : 0);
+}
+
+// F_ERA_Active("<base>"): the route that stands in for the town now, or -1 (today's town)
+function	script	F_ERA_Active	{
+	.@a = -1;
+	for (.@r = 0; .@r < $@ERA_rn; .@r++) {
+		if ($@ERA_r_base$[.@r] != getarg(0) || !callfunc("F_ERA_On", $@ERA_r_era[.@r]))
+			continue;
+		if (.@a < 0)
+			.@a = .@r;
+		else if ($@ERA_prio[$@ERA_r_era[.@r]] > $@ERA_prio[$@ERA_r_era[.@a]])
+			.@a = .@r;
+	}
+	return .@a;
+}
+
+// F_ERA_Swap("<anchors>"): base->alternate anchors turned round (alternate->base)
+function	script	F_ERA_Swap	{
+	explode(.@v$, getarg(0), ",");
+	.@n = getarraysize(.@v$);
+	.@o$ = "";
+	for (.@i = 0; .@i + 3 < .@n; .@i += 4)
+		.@o$ += (.@i ? "," : "") + atoi(.@v$[.@i + 2]) + "," + atoi(.@v$[.@i + 3]) + "," + atoi(.@v$[.@i]) + "," + atoi(.@v$[.@i + 1]);
+	return .@o$;
+}
+
+// F_ERA_Chain("<anchors from>", "<anchors to>"): one alternate map to another, through the base cells both share
+function	script	F_ERA_Chain	{
+	explode(.@a$, getarg(0), ",");
+	explode(.@b$, getarg(1), ",");
+	.@na = getarraysize(.@a$);
+	.@nb = getarraysize(.@b$);
+	.@o$ = "";
+	for (.@i = 0; .@i + 3 < .@na; .@i += 4)
+		for (.@j = 0; .@j + 3 < .@nb; .@j += 4)
+			if (atoi(.@a$[.@i]) == atoi(.@b$[.@j]) && atoi(.@a$[.@i + 1]) == atoi(.@b$[.@j + 1]))
+				.@o$ += (.@o$ != "" ? "," : "") + atoi(.@a$[.@i + 2]) + "," + atoi(.@a$[.@i + 3]) + "," + atoi(.@b$[.@j + 2]) + "," + atoi(.@b$[.@j + 3]);
+	return .@o$;
+}
+
+// F_ERA_Apply: every town's redirects, twins and warper rows from the settings
+function	script	F_ERA_Apply	{
+	// the towns, once each
+	.@tn = 0;
+	for (.@r = 0; .@r < $@ERA_rn; .@r++) {
+		for (.@t = 0; .@t < .@tn; .@t++)
+			if (.@town$[.@t] == $@ERA_r_base$[.@r])
+				break;
+		if (.@t == .@tn) {
+			.@town$[.@tn] = $@ERA_r_base$[.@r];
+			.@tn++;
+		}
+	}
+	for (.@t = 0; .@t < .@tn; .@t++) {
+		.@b$ = .@town$[.@t];
+		.@a = callfunc("F_ERA_Active", .@b$);
+		if (.@a >= 0) {
+			.@to$ = $@ERA_r_alt$[.@a];
+			setmapredirect .@b$, .@to$, $@ERA_r_x[.@a], $@ERA_r_y[.@a], $@ERA_r_exempt$[.@a], $@ERA_r_anch$[.@a];
+			if ($@ERA_r_keep[.@a])
+				setmapredirectcell .@b$, $@ERA_r_sx[.@a], $@ERA_r_sy[.@a];
+			setmapredirect .@to$;
+		} else
+			setmapredirect .@b$;
+		for (.@r = 0; .@r < $@ERA_rn; .@r++) {
+			if ($@ERA_r_base$[.@r] != .@b$)
+				continue;
+			.@alt$ = $@ERA_r_alt$[.@r];
+			.@own$ = .@alt$ + " " + $@ERA_r_extra$[.@r];
+			if (.@a >= 0 && .@r != .@a) {
+				// another era of the same town: its map leads to the winner's
+				setmapredirect .@alt$, .@to$, $@ERA_r_x[.@a], $@ERA_r_y[.@a], .@own$, callfunc("F_ERA_Chain", callfunc("F_ERA_Swap", $@ERA_r_anch$[.@r]), $@ERA_r_anch$[.@a]);
+				if ($@ERA_r_keep[.@r] && $@ERA_r_keep[.@a])
+					setmapredirectcell .@alt$, $@ERA_r_sx[.@a] - $@ERA_r_sx[.@r], $@ERA_r_sy[.@a] - $@ERA_r_sy[.@r];
+			} else if (.@a < 0) {
+				.@an$ = callfunc("F_ERA_Swap", $@ERA_r_anch$[.@r]);
+				setmapredirect .@alt$, .@b$, $@ERA_r_hx[.@r], $@ERA_r_hy[.@r], .@own$, .@an$;
+				if ($@ERA_r_keep[.@r])
+					setmapredirectcell .@alt$, -$@ERA_r_sx[.@r], -$@ERA_r_sy[.@r];
+			}
+			// its extra maps (old Payon's palace): to whatever stands in for the town now, unless their era is it
+			explode(.@x$, $@ERA_r_extra$[.@r], " ");
+			for (.@i = 0; .@i < getarraysize(.@x$); .@i++) {
+				if (.@x$[.@i] == "")
+					continue;
+				if (.@r == .@a)
+					setmapredirect .@x$[.@i];
+				else if (.@a >= 0)
+					setmapredirect .@x$[.@i], .@to$, $@ERA_r_x[.@a], $@ERA_r_y[.@a], .@own$;
+				else
+					setmapredirect .@x$[.@i], .@b$, $@ERA_r_hx[.@r], $@ERA_r_hy[.@r], .@own$;
+			}
+			deletearray .@x$;
+			// today's side of the time rift: only while this route is the town's era
+			if ($@ERA_r_twin$[.@r] != "") {
+				if (.@r == .@a)
+					enablenpc $@ERA_r_twin$[.@r];
+				else
+					disablenpc $@ERA_r_twin$[.@r];
+			}
+			// the warper: the alternate map unlocks the town
+			if (getd("$@PW_d_" + .@b$)) {
+				setd "$@PW_alias_" + .@alt$ + "$", .@b$;
+				setmapflag .@alt$, mf_loadevent;
+			}
+		}
+		// the warper's row for the town: which one it leads to
+		// (rAthena evaluates both sides of ?: and &&: no index -1)
+		.@w$ = "";
+		.@now$ = "today's";
+		if (.@a >= 0) {
+			.@w$ = $@ERA_r_wname$[.@a];
+			.@now$ = $@ERA_r_alt$[.@a];
+		}
+		.@i = getd("$@PW_d_" + .@b$) - 1;
+		if (.@i >= 0) {
+			if (getd("$@ERA_w0_" + .@b$ + "$") == "")
+				setd "$@ERA_w0_" + .@b$ + "$", $@PW_name$[.@i];
+			if (.@w$ == "")
+				.@w$ = getd("$@ERA_w0_" + .@b$ + "$");
+			$@PW_name$[.@i] = .@w$;
+		}
+		debugmes "PlayRO era: " + .@b$ + " -> " + .@now$;
+	}
+	return;
+}
+
+// sr: F_ERA_RuleSet("era_<key>", <0/1>): an era's rule (server_rules.txt's F_PRS_RuleSet; the Keeper and the
+// Server Rules page)
+function	script	F_ERA_RuleSet	{
+	.@var$ = "$PRS_" + getarg(0);
+	setd .@var$, 0;	// DELETE the row: the next line INSERTs, written to the database at once (as Server Settings)
+	if (getarg(1))
+		setd .@var$, 1;
+	callfunc "F_ERA_Apply";
+	return;
+}
+
+// d48/d49 names (ruined_morocc.txt, old_payon.txt and other scripts may call them): the whole registry again
+function	script	F_PRS_EraPayon	{
+	callfunc "F_ERA_Apply";
+	return;
+}
+function	script	F_PRS_EraMorocc	{
+	callfunc "F_ERA_Apply";
+	return;
+}
+
+// F_ERA_State(<era>): its state's name, and what wins over it
+function	script	F_ERA_State	{
+	.@e = getarg(0);
+	.@s$ = callfunc("F_ERA_On", .@e) ? $@ERA_on$[.@e] : $@ERA_off$[.@e];
+	// a town of this era taken by a higher-priority era
+	if (callfunc("F_ERA_On", .@e))
+		for (.@r = 0; .@r < $@ERA_rn; .@r++) {
+			if ($@ERA_r_era[.@r] != .@e)
+				continue;
+			.@a = callfunc("F_ERA_Active", $@ERA_r_base$[.@r]);
+			if (.@a < 0)
+				continue;
+			if ($@ERA_r_era[.@a] != .@e)
+				return .@s$ + " (overridden by " + $@ERA_title$[$@ERA_r_era[.@a]] + ")";
+		}
+	return .@s$;
+}
+
+// The Keeper's dialog (the Prontera NPC and the warpers' GM row)
+function	script	F_ERA_Keeper	{
+	.@gm = (getgmlevel() >= $@PRS_MinGM);
+	while (1) {
+		mes "[Keeper of Ages]";
+		mes "Every town remembers what it once was. These are the ages I keep:";
+		for (.@e = 0; .@e < $@ERA_n; .@e++)
+			mes $@ERA_title$[.@e] + ": " + (callfunc("F_ERA_On", .@e) ? "^0055FF" : "^000000") + callfunc("F_ERA_State", .@e) + "^000000";
+		if (!.@gm) {
+			mes "Only the game master may turn them.";
+			close;
+		}
+		next;
+		deletearray .@opt$;
+		for (.@e = 0; .@e < $@ERA_n; .@e++)
+			.@opt$[.@e] = $@ERA_title$[.@e] + " - " + callfunc("F_ERA_State", .@e);	// no ':' (select() splits on it)
+		.@opt$[$@ERA_n] = "Close";
+		.@e = select(implode(.@opt$, ":")) - 1;
+		if (.@e >= $@ERA_n)
+			close;
+		mes "[Keeper of Ages]";
+		mes $@ERA_title$[.@e] + ". " + $@ERA_desc$[.@e];
+		mes "It applies at once, no server restart.";
+		next;
+		.@k = select($@ERA_off$[.@e] + ":" + $@ERA_on$[.@e] + ":Cancel");
+		if (.@k == 3)
+			continue;
+		.@var$ = "$PRS_era_" + $@ERA_key$[.@e];
+		callfunc "F_PRS_RuleSet", "era_" + $@ERA_key$[.@e], .@k - 1;	// sr: F_ERA_RuleSet, and the clients told
+		mes "[Keeper of Ages]";
+		mes $@ERA_title$[.@e] + " is now " + callfunc("F_ERA_State", .@e) + ".";
+		debugmes "PlayRO era changed by " + strcharinfo(0) + ": " + $@ERA_key$[.@e] + " " + getd(.@var$);
+		next;
+	}
+}
+
+prontera,149,180,4	script	Keeper of Ages	4_M_OLDSCHOLAR,{
+	callfunc "F_ERA_Keeper";
+	end;
+}
+
+// sr: registers with server_rules.txt (the client's capability handshake; docs/SERVER-MODS.md's ids)
+-	script	PRS_Mod_eras	-1,{
+	end;
+OnInit:
+	callfunc "F_PRS_ModCpp", "era-registry", 20261112;
+	end;
+}

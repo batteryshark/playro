@@ -1,0 +1,12 @@
+// PlayRO era maps: rows added to the archive's mp3nametable.txt (Payon's music; ruined Morroc's 119, as iRO 2008)
+payo2.rsw#bgm\\14.mp3#
+pa2_in01.rsw#bgm\\14.mp3#
+morocc_fut.rsw#bgm\\119.mp3#
+// PlayRO d50: Classic Izlude/Alberta keep their towns' music; the Christmas towns play Lutie's (bgm 59)
+izlude_old.rsw#bgm\\26.mp3#
+alberta_old.rsw#bgm\\15.mp3#
+prt_xmas.rsw#bgm\\59.mp3#
+gef_xmas.rsw#bgm\\59.mp3#
+alb_xmas.rsw#bgm\\59.mp3#
+alde_xmas.rsw#bgm\\59.mp3#
+prt_chxmas.rsw#bgm\\10.mp3#

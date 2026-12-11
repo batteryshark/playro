@@ -1,0 +1,712 @@
+//===== PlayRO ================================================================
+//= Unlock warper (d42). Free warps to the towns, fields and dungeon floors the
+//= character has already been to.
+//=
+//= Destinations: warp_destinations.txt (generated from rAthena's stock
+//= npc/custom/warper.txt, so the same places at the same cells; stock's
+//= Castles/Instances/Special menus are left out).
+//= Unlock: every destination map gets the loadevent mapflag at OnInit; entering
+//= one (OnPCLoadMapEvent) sets the permanent character variable PRW_<map>
+//= ("#PRW_<map>", shared by the account's characters, with .AccountWide = 1).
+//= Talking to a warper also unlocks the map it stands on. The novice Izlude
+//= copies (izlude_a..d) count as Izlude.
+//= The warper lists only unlocked places; a category or group with nothing
+//= unlocked is not shown. Warping is free.
+//= pC: at login (and at a warper) a character is seeded once with its save
+//= point, current map and job-change towns (F_PRW_Seed); GMs get "Unlock every
+//= place".
+//= GM level 99 sees "Server Settings" (server_settings.txt) and, d50, "Keeper of
+//= Ages" (the towns' eras, era_keeper.txt) in the menu.
+//= Positions: stock warper.txt's, moved where another NPC stands on (or right
+//= next to) the cell; plus the novice Izlude copies.
+//==============================================================================
+
+// The destinations and the unlock: one floating NPC, so OnInit and the map
+// event run once (each duplicate of a warper would run its own)
+-	script	PlayRO_Warps	-1,{
+	end;
+
+OnInit:
+	freeloop(1);	// ~420 destinations: past rAthena's 65535-command loop guard otherwise
+	$@PW_AccountWide = 0;	// 1: unlocks are shared by every character of the account
+	$@PW_SettingsGM = 99;	// GM level that sees "Server Settings" in the warper's menu
+	$@PW_pfx$ = ($@PW_AccountWide ? "#PRW_" : "PRW_");
+
+	deletearray $@PW_map$; deletearray $@PW_name$; deletearray $@PW_x; deletearray $@PW_y; deletearray $@PW_cat;
+	deletearray $@PW_gname$; deletearray $@PW_gcat; deletearray $@PW_gfirst; deletearray $@PW_glast;
+	deletearray $@PW_full$; deletearray $@PW_dg;
+	$@PW_n = 0;
+	$@PW_gn = 0;
+	callfunc "F_PlayRO_WarpData";
+	// mD: the destinations A-Z by name ($@PW_sorted: indexes), for the warper's lists
+	deletearray $@PW_sorted;
+	for (.@i = 0; .@i < $@PW_n; .@i++) {
+		// (rAthena's && evaluates both sides: no index -1 in the test)
+		.@j = .@i;
+		while (.@j > 0) {
+			if (!($@PW_name$[$@PW_sorted[.@j - 1]] > $@PW_name$[.@i]))
+				break;
+			$@PW_sorted[.@j] = $@PW_sorted[.@j - 1];
+			.@j--;
+		}
+		$@PW_sorted[.@j] = .@i;
+	}
+	// maps that count as a destination. wm: and the era copies the world map draws at their base map (world_atlas.py's
+	// ALIASES), and Eclage's outdoor town for its warper row (ecl_in01), so a place the world map lights is unlocked
+	setarray .@alias$, "izlude_a", "izlude", "izlude_b", "izlude", "izlude_c", "izlude", "izlude_d", "izlude",
+		"izlude_old", "izlude", "payo2", "payon", "morocc_fut", "morocc", "alberta_old", "alberta",
+		"prt_xmas", "prontera", "gef_xmas", "geffen", "alb_xmas", "alberta", "alde_xmas", "aldebaran",
+		"prt_fild08a", "prt_fild08", "prt_fild08b", "prt_fild08", "prt_fild08c", "prt_fild08", "prt_fild08d", "prt_fild08",
+		"moc_fild20", "moc_fild12", "moc_fild21", "moc_fild12", "moc_fild22", "moc_fild12", "moc_fild22b", "moc_fild12",
+		"eclage", "ecl_in01";
+	for (.@i = 0; .@i < getarraysize(.@alias$); .@i += 2) {
+		if (getmapusers(.@alias$[.@i]) < 0 || !getd("$@PW_d_" + .@alias$[.@i + 1]))
+			continue;
+		setd "$@PW_alias_" + .@alias$[.@i] + "$", .@alias$[.@i + 1];
+		setmapflag .@alias$[.@i], mf_loadevent;
+	}
+	debugmes "PlayRO warper: " + $@PW_n + " destinations in " + $@PW_gn + " groups";
+	freeloop(0);
+	end;
+
+OnPCLoadMapEvent:
+	callfunc "F_PRW_Unlock", strcharinfo(3);
+	end;
+
+// pC: characters from before d42 (or ones that never met a warper) get their obvious towns at login. wm: and every
+// place the Journal has (the world map's lit places)
+OnPCLoginEvent:
+	callfunc "F_PRW_Repair";
+	callfunc "F_PRW_Seed";
+	callfunc "F_PRW_FromJournal";
+	end;
+}
+
+// wm (d57l): F_PRW_FromJournal: unlocks, quietly, every warper destination among the maps the Journal keeps for the
+// attached character (journal.txt's PRJ_maps$, the maps it entered; d57: not PRJ_known$, the fog seed's guesses). A visit the map event missed (a character from before the
+// warper, a server with the warper switched off then, an alias added later) is caught at the next login or warper
+// talk. Returns how many it unlocked; the client's route finder hears them (F_PRW_CapsLines)
+function	script	F_PRW_FromJournal	{
+	// d57l: the caller's freeloop kept (F_PlayROWarper's talk loops over every destination after this; a plain
+	// freeloop(0) here turned its guard back on: "script:run_script_main: infinity loop !" at the warper, wm-a)
+	.@fl = freeloop();
+	freeloop(1);
+	.@n = 0;
+	.@c = getarraysize(PRJ_maps$);
+	for (.@i = 0; .@i < .@c; .@i++)
+		.@n += callfunc("F_PRW_Unlock", PRJ_maps$[.@i], 1);
+	// d57: not PRJ_known$ any more: the fog seed only guesses (where defeated monsters live) and unlocked places never
+	// visited (playtest: "louyang on my warper, but I never went there")
+	freeloop(.@fl);
+	if (.@n) {
+		debugmes "PlayRO warper: " + strcharinfo(0) + " unlocked " + .@n + " places from the Journal";
+		callfunc "F_PRW_CapsLines";
+	}
+	return .@n;
+}
+
+// F_PRW_Repair (d59z): once per character (PRW_fix), takes back the places d57l-d57m unlocked from the Journal's fog
+// seed (PRJ_known$: guesses from where defeated monsters live) that the character never entered (not in PRJ_maps$,
+// not its save point, map or job towns: F_PRW_Seed(1) puts those back). 6dc5fbb stopped new ones but kept these
+// (playtest, d59y: "Abyss Lake, Sunken Ship and Anthell on my warper, never been there"). A character with every place
+// open (the GM's "Unlock all") keeps them
+function	script	F_PRW_Repair	{
+	if (PRW_fix >= 1)
+		return 0;
+	PRW_fix = 1;
+	.@fl = freeloop();
+	freeloop(1);
+	.@all = 1;
+	for (.@i = 0; .@i < $@PW_n; .@i++)
+		if (!getd($@PW_pfx$ + $@PW_map$[.@i])) {
+			.@all = 0;
+			break;
+		}
+	.@n = 0;
+	.@c = getarraysize(PRJ_known$);
+	for (.@i = 0; .@i < .@c && !.@all; .@i++) {
+		.@k$ = PRJ_known$[.@i];
+		.@a$ = getd("$@PW_alias_" + .@k$ + "$");
+		if (.@a$ != "")
+			.@k$ = .@a$;
+		if (!getd("$@PW_d_" + .@k$) || !getd($@PW_pfx$ + .@k$))
+			continue;
+		// entered it (or an era copy of it): kept
+		.@v = 0;
+		.@m = getarraysize(PRJ_maps$);
+		for (.@j = 0; .@j < .@m && !.@v; .@j++) {
+			.@e$ = PRJ_maps$[.@j];
+			.@b$ = getd("$@PW_alias_" + .@e$ + "$");
+			if (.@e$ == .@k$ || .@b$ == .@k$)
+				.@v = 1;
+		}
+		if (.@v)
+			continue;
+		setd $@PW_pfx$ + .@k$, 0;
+		.@n++;
+		debugmes "PlayRO warper: " + strcharinfo(0) + " never entered " + .@k$ + ": locked again";
+	}
+	if (.@n)
+		callfunc "F_PRW_Seed", 1;
+	freeloop(.@fl);
+	return .@n;
+}
+
+// F_PRW_Seed: once per character (PRW_seed), unlocks the places it has obviously been to: its save point, the map
+// it stands on, and the towns of its job changes (first job, second job, transcendence: Juno)
+// (F_PRW_Seed(1): again, quietly, whatever PRW_seed says: F_PRW_Repair keeps these)
+function	script	F_PRW_Seed	{
+	.@q = getarg(0, 0);
+	if (PRW_seed >= 1 && !.@q)
+		return;
+	PRW_seed = 1;
+	callfunc "F_PRW_Unlock", getsavepoint(0), .@q;
+	callfunc "F_PRW_Unlock", strcharinfo(3), .@q;
+	setarray .@job,
+		Job_Swordman, Job_Mage, Job_Archer, Job_Acolyte, Job_Merchant, Job_Thief,
+		Job_Taekwon, Job_Gunslinger, Job_Ninja, Job_Super_Novice, Job_Summoner,
+		Job_Knight, Job_Priest, Job_Wizard, Job_Blacksmith, Job_Hunter, Job_Assassin,
+		Job_Crusader, Job_Monk, Job_Sage, Job_Rogue, Job_Alchemist, Job_Bard, Job_Dancer,
+		Job_Star_Gladiator, Job_Soul_Linker, Job_Rebellion;
+	setarray .@town$,
+		"izlude", "geffen", "payon", "prontera", "alberta", "morocc",
+		"payon", "einbroch", "alberta", "aldebaran", "lasagna",
+		"prontera", "prontera", "geffen", "einbroch", "hugel", "morocc",
+		"prontera", "prontera", "yuno", "morocc", "aldebaran", "comodo", "comodo",
+		"payon", "morocc", "morocc";
+	.@ea = eaclass();
+	setarray .@mine, Class, BaseClass, BaseJob, roclass(.@ea & EAJ_BASEMASK), roclass(.@ea & EAJ_UPPERMASK);
+	for (.@i = 0; .@i < getarraysize(.@job); .@i++)
+		for (.@j = 0; .@j < getarraysize(.@mine); .@j++)
+			if (.@mine[.@j] == .@job[.@i]) {
+				callfunc "F_PRW_Unlock", .@town$[.@i], .@q;
+				break;
+			}
+	if (Upper == 1)
+		callfunc "F_PRW_Unlock", "yuno", .@q;
+	return;
+}
+
+// F_PRW_Add(<category>, "<group>", "<map>", "<name>", <x>, <y>{, "<full name>"}): one destination
+// (warp_destinations.txt). wg: the full name ("Glast Heim - Castle 1") for the lists that mix groups; its group
+// ($@PW_dg) for the group rows of Fields and Dungeons
+function	script	F_PRW_Add	{
+	.@map$ = getarg(2);
+	if (getmapusers(.@map$) < 0)	// not loaded by this server
+		return;
+	.@cat = getarg(0);
+	.@grp$ = getarg(1);
+	// (rAthena's || evaluates both sides: no index -1 when there is no group yet)
+	.@new = 1;
+	if ($@PW_gn > 0)
+		.@new = ($@PW_gname$[$@PW_gn - 1] != .@grp$ || $@PW_gcat[$@PW_gn - 1] != .@cat);
+	if (.@new) {
+		$@PW_gname$[$@PW_gn] = .@grp$;
+		$@PW_gcat[$@PW_gn] = .@cat;
+		$@PW_gfirst[$@PW_gn] = $@PW_n;
+		$@PW_gn++;
+	}
+	.@i = $@PW_n;
+	$@PW_map$[.@i] = .@map$;
+	$@PW_name$[.@i] = replacestr(getarg(3), ":", " ");	// a ':' would split its menu row in two
+	$@PW_full$[.@i] = replacestr(getarg(6, getarg(3)), ":", " ");
+	$@PW_dg[.@i] = $@PW_gn - 1;
+	$@PW_x[.@i] = getarg(4);
+	$@PW_y[.@i] = getarg(5);
+	$@PW_cat[.@i] = .@cat;
+	$@PW_glast[$@PW_gn - 1] = .@i;
+	$@PW_n++;
+	if (!getd("$@PW_d_" + .@map$)) {
+		setd "$@PW_d_" + .@map$, .@i + 1;
+		setmapflag .@map$, mf_loadevent;
+	}
+	return;
+}
+
+// F_PRW_Unlock("<map>"{, <quiet>}): unlocks the map for the attached character; 1 when it was new. quiet: no chat
+// lines (F_PRW_FromJournal's catch-up sends the client the whole list after)
+function	script	F_PRW_Unlock	{
+	.@m$ = getarg(0);
+	.@a$ = getd("$@PW_alias_" + .@m$ + "$");
+	if (.@a$ != "")
+		.@m$ = .@a$;
+	.@i = getd("$@PW_d_" + .@m$);
+	if (!.@i || getd($@PW_pfx$ + .@m$))
+		return 0;
+	setd $@PW_pfx$ + .@m$, 1;
+	if (getarg(1, 0))
+		return 1;
+	dispbottom "Warper: " + $@PW_full$[.@i - 1] + " unlocked.";
+	dispbottom "PRS|u|" + .@m$;	// sr: the client's route finder (server_rules.txt's handshake)
+	debugmes "PlayRO warper: " + strcharinfo(0) + " unlocked " + .@m$;
+	return 1;
+}
+
+// sr: F_PRW_CapsLines: the places the attached character has unlocked, as PRS|u|<map>,... (the handshake's answer
+// and after "unlock every place"): the client's route finder uses only these warper destinations
+function	script	F_PRW_CapsLines	{
+	.@fl = freeloop();	// d57l: the caller's kept (see F_PRW_FromJournal)
+	freeloop(1);	// every destination
+	.@out$ = "";
+	.@n = 0;
+	for (.@i = 0; .@i < $@PW_n; .@i++) {
+		if (!getd($@PW_pfx$ + $@PW_map$[.@i]))
+			continue;
+		.@out$ += (.@out$ == "" ? "" : ",") + $@PW_map$[.@i];
+		.@n++;
+		if (getstrlen(.@out$) > 180) {
+			dispbottom "PRS|u|" + .@out$;
+			.@out$ = "";
+		}
+	}
+	if (.@out$ != "" || !.@n)
+		dispbottom "PRS|u|" + .@out$;
+	freeloop(.@fl);
+	return;
+}
+
+// The warper's dialog (every Warper duplicate). mD: one long menu with tabs: Recent, Favourites, Towns, Fields,
+// Dungeons, Era (the towns' eras now on), More (GM: Server Settings, Keeper of Ages, unlock all). wg: Fields and
+// Dungeons list their groups ("Glast Heim (5)", "Prontera Fields (12)"), a group its places under a Back row
+// ("#back#": PlayRO's client answers it for B / Escape); a group with one place open is that place's row. A tab is a row
+// "#tab#<name>" ("#tab*#" the open one): PlayRO's client draws those rows as a tab bar over the list (any other client
+// shows them as rows, still working). A tab's places are listed A-Z (Recent: the last ones first), then "Edit
+// favourites" (the list again, a pick adds or removes a favourite) and "Cancel". No ':' in a row (select() splits
+// on it). Recent: PRW_recent$ (8, newest first); favourites: PRW_fav$ (character variables).
+function	script	F_PlayROWarper	{
+	freeloop(1);	// loops over every destination
+	callfunc "F_PRW_Repair";
+	callfunc "F_PRW_Seed";
+	callfunc "F_PRW_Unlock", strcharinfo(3);
+	callfunc "F_PRW_FromJournal";
+	for (.@i = 0; .@i < $@PW_n; .@i++)
+		if (getd($@PW_pfx$ + $@PW_map$[.@i]))
+			.@cnt[$@PW_cat[.@i]]++;
+
+	mes "[Warper]";
+	mes "I can send you, free of charge, to any place you have already been.";
+	// ta: "1 field", not "1 fields"
+	mes "Open to you: ^0055FF" + .@cnt[0] + "^000000 town" + (.@cnt[0] == 1 ? "" : "s") + ", ^0055FF" + .@cnt[1] + "^000000 field" + (.@cnt[1] == 1 ? "" : "s") + ", ^0055FF" + .@cnt[2] + "^000000 dungeon floor" + (.@cnt[2] == 1 ? "" : "s") + ".";
+	// fx3 (rv3 W7): no Next page: the two lines stay over the list (a client that clears the box on a menu shows the
+	// list alone), one tap fewer to travel
+	// a character from before mD: its last warp starts its Recent list
+	if (!getarraysize(PRW_recent$) && PRW_last$ != "")
+		callfunc "F_PRW_Recent", PRW_last$;
+	// fx3 (rv3 W7): "Past eras", not the jargon "Era"; its tab only while an era is on
+	setarray .@tabname$, "Recent", "Favourites", "Towns", "Fields", "Dungeons", "Past eras", "More";
+	.@eras = 0;
+	for (.@r = 0; .@r < $@ERA_rn; .@r++)
+		if (callfunc("F_ERA_Active", $@ERA_r_base$[.@r]) == .@r)
+			.@eras++;
+	.@gm = (getgmlevel() >= $@PW_SettingsGM);
+	// fx3 (rv3 W7): a client that draws stars (caps#star, server_rules.txt): each place row carries its favourite
+	// star ("#fav#" / "#fav*#" + a "#star#" row whose answer toggles it); "Edit favourites" stays for the others
+	.@star = @PRS_star;
+	.@tab = (getarraysize(PRW_recent$) ? 0 : 2);
+	.@edit = 0;
+	.@page = 0;
+	.@grp = -1;	// wg: the group open in Fields / Dungeons (its index in $@PW_gname$), -1: the groups
+	.@selg = -1;	// wg: the group a Back came from (its row picked first)
+	while (1) {
+		// the tab's places: destination indexes (.@d), or era routes (.@er)
+		deletearray .@d; deletearray .@er;
+		.@dn = 0;
+		if (.@tab == 0) {
+			for (.@k = 0; .@k < getarraysize(PRW_recent$); .@k++) {
+				.@i = getd("$@PW_d_" + PRW_recent$[.@k]) - 1;
+				if (.@i >= 0 && getd($@PW_pfx$ + PRW_recent$[.@k])) {
+					.@d[.@dn] = .@i;
+					.@dn++;
+				}
+			}
+		} else if (.@tab == 5) {
+			for (.@r = 0; .@r < $@ERA_rn; .@r++) {
+				if (callfunc("F_ERA_Active", $@ERA_r_base$[.@r]) == .@r) {
+					.@er[.@dn] = .@r;
+					.@dn++;
+				}
+			}
+		} else if (.@tab <= 4 && .@grp >= 0) {
+			// wg: a group's places, in the order of its floors (Payon Dungeon 1, 2 ... 5; Thanatos Tower 1 ... 12)
+			for (.@i = $@PW_gfirst[.@grp]; .@i <= $@PW_glast[.@grp]; .@i++) {
+				if (getd($@PW_pfx$ + $@PW_map$[.@i])) {
+					.@d[.@dn] = .@i;
+					.@dn++;
+				}
+			}
+		} else if (.@tab <= 4) {
+			for (.@k = 0; .@k < $@PW_n; .@k++) {
+				.@i = $@PW_sorted[.@k];
+				if (!getd($@PW_pfx$ + $@PW_map$[.@i]))
+					continue;
+				if (.@tab == 1)
+					.@ok = callfunc("F_PRW_IsFav", $@PW_map$[.@i]);
+				else
+					.@ok = ($@PW_cat[.@i] == .@tab - 2);
+				if (.@ok) {
+					.@d[.@dn] = .@i;
+					.@dn++;
+				}
+			}
+		}
+		// the list's rows (.@lab$, .@la: label and action): places, eras, or (wg: Fields, Dungeons) one row per group
+		// that has a place open: "Glast Heim (5)" opens its places; a group with one place open is that place
+		deletearray .@lab$; deletearray .@la;
+		.@m = 0;
+		if (.@tab == 5) {
+			for (.@k = 0; .@k < .@dn; .@k++) {
+				.@lab$[.@m] = $@ERA_r_wname$[.@er[.@k]];
+				.@la[.@m] = 5000 + .@er[.@k];
+				.@m++;
+			}
+		} else if ((.@tab == 3 || .@tab == 4) && .@grp < 0) {
+			deletearray .@gc; deletearray .@gone;
+			for (.@k = 0; .@k < .@dn; .@k++) {
+				.@g = $@PW_dg[.@d[.@k]];
+				.@gc[.@g]++;
+				.@gone[.@g] = .@d[.@k];
+			}
+			for (.@g = 0; .@g < $@PW_gn; .@g++) {
+				if (.@gc[.@g] < 1)
+					continue;
+				if (.@gc[.@g] == 1) {
+					.@i = .@gone[.@g];
+					.@lab$[.@m] = $@PW_full$[.@i];
+					if (.@edit)
+						.@lab$[.@m] = .@lab$[.@m] + (callfunc("F_PRW_IsFav", $@PW_map$[.@i]) ? " - remove favourite" : " - add to favourites");
+					.@la[.@m] = 1000 + .@i;
+				} else {
+					.@lab$[.@m] = $@PW_gname$[.@g] + " (" + .@gc[.@g] + ")";
+					.@la[.@m] = 10000 + .@g;
+				}
+				.@m++;
+			}
+		} else {
+			for (.@k = 0; .@k < .@dn; .@k++) {
+				.@i = .@d[.@k];
+				// in a group its places' own names ("Castle 1"); in lists that mix groups the full ones
+				// ("Glast Heim - Castle 1")
+				.@lab$[.@m] = (.@grp >= 0 ? $@PW_name$[.@i] : $@PW_full$[.@i]);
+				if (.@edit)
+					.@lab$[.@m] = .@lab$[.@m] + (callfunc("F_PRW_IsFav", $@PW_map$[.@i]) ? " - remove favourite" : " - add to favourites");
+				.@la[.@m] = 1000 + .@i;
+				.@m++;
+			}
+		}
+		if (.@tab == 1 || ((.@tab == 3 || .@tab == 4) && .@grp < 0)) {
+			// A-Z by the row's name as shown (the groups; Favourites' full names) (rAthena's && evaluates both sides: no index -1 in the test)
+			for (.@k = 1; .@k < .@m; .@k++) {
+				.@tl$ = .@lab$[.@k];
+				.@ta = .@la[.@k];
+				.@j = .@k;
+				while (.@j > 0) {
+					if (!(.@lab$[.@j - 1] > .@tl$))
+						break;
+					.@lab$[.@j] = .@lab$[.@j - 1];
+					.@la[.@j] = .@la[.@j - 1];
+					.@j--;
+				}
+				.@lab$[.@j] = .@tl$;
+				.@la[.@j] = .@ta;
+			}
+		}
+		// the rows: tabs, (in a group) Back, the list, then Edit favourites and Cancel
+		deletearray .@opt$; deletearray .@act;
+		.@n = 0;
+		for (.@t = 0; .@t < 7; .@t++) {
+			if (.@t == 6 && !.@gm)
+				continue;
+			if (.@t == 5 && !.@eras && .@tab != 5)
+				continue;
+			.@c = 0;
+			if (.@t == 0) .@c = getarraysize(PRW_recent$);
+			else if (.@t == 1) .@c = getarraysize(PRW_fav$);
+			else if (.@t <= 4) .@c = .@cnt[.@t - 2];
+			else if (.@t == 5) .@c = .@eras;
+			if (.@t == .@tab && .@t != 3 && .@t != 4)
+				.@c = .@dn;
+			.@opt$[.@n] = "#tab" + (.@t == .@tab ? "*" : "") + "#" + .@tabname$[.@t] + (.@t < 6 ? " (" + .@c + ")" : "");
+			.@act[.@n] = 100 + .@t;
+			.@n++;
+		}
+		if (.@tab == 6) {
+			setarray .@more$, "Server Settings", "Keeper of Ages (town eras)", "GM - Unlock every place";
+			// sr: a client with the Server Rules page (it said caps#page) has Server Settings there
+			for (.@k = (@PRS_page ? 1 : 0); .@k < 3; .@k++) {
+				.@opt$[.@n] = .@more$[.@k];
+				.@act[.@n] = 2 + .@k;
+				.@n++;
+			}
+		}
+		// wg: a group's Back (PlayRO's client: B / Escape answer it, the Cancel button is Back)
+		if (.@grp >= 0) {
+			.@opt$[.@n] = "#back#Back to " + .@tabname$[.@tab];
+			.@act[.@n] = 5;
+			.@n++;
+		}
+		// pages: a menu over 2047 characters is cut short by the server (its client would crash): the list in
+		// pages of at most 1700 characters (the tabs, Back, page, edit and Cancel rows take the rest), "Previous
+		// page" / "Next page" rows between them
+		deletearray .@pstart;
+		.@pstart[0] = 0;
+		.@pages = 1;
+		.@len = 0;
+		for (.@k = 0; .@k < .@m; .@k++) {
+			.@l = getstrlen(.@lab$[.@k]) + 6 + (.@star ? 14 : 0);
+			if (.@len + .@l > 1700 && .@k > .@pstart[.@pages - 1]) {
+				.@pstart[.@pages] = .@k;
+				.@pages++;
+				.@len = 0;
+			}
+			.@len += .@l;
+		}
+		// wg: back from a group: the page with its row, the row picked first
+		.@selk = -1;
+		if (.@selg >= 0 && .@grp < 0) {
+			for (.@k = 0; .@k < .@m; .@k++)
+				if (.@la[.@k] == 10000 + .@selg)
+					.@selk = .@k;
+			if (.@selk >= 0)
+				for (.@p = 0; .@p < .@pages; .@p++)
+					if (.@pstart[.@p] <= .@selk)
+						.@page = .@p;
+		}
+		.@selg = -1;
+		if (.@page >= .@pages)
+			.@page = .@pages - 1;
+		.@k0 = .@pstart[.@page];
+		.@k1 = .@m;
+		if (.@page + 1 < .@pages)
+			.@k1 = .@pstart[.@page + 1];
+		if (.@page > 0) {
+			.@opt$[.@n] = "Previous page (" + .@page + " of " + .@pages + ")";
+			.@act[.@n] = 7;
+			.@n++;
+		}
+		for (.@k = .@k0; .@k < .@k1; .@k++) {
+			.@isplace = (.@star && !.@edit && .@la[.@k] >= 1000 && .@la[.@k] < 5000);
+			.@fm$ = "";
+			if (.@isplace)
+				.@fm$ = (callfunc("F_PRW_IsFav", $@PW_map$[.@la[.@k] - 1000]) ? "#fav*#" : "#fav#");
+			.@opt$[.@n] = (.@k == .@selk ? "#sel#" : "") + .@fm$ + .@lab$[.@k];
+			.@act[.@n] = .@la[.@k];
+			.@n++;
+			if (.@isplace) {
+				.@opt$[.@n] = "#star#";
+				.@act[.@n] = 20000 + .@la[.@k] - 1000;
+				.@n++;
+			}
+		}
+		if (.@page + 1 < .@pages) {
+			.@opt$[.@n] = "Next page (" + (.@page + 2) + " of " + .@pages + ")";
+			.@act[.@n] = 8;
+			.@n++;
+		}
+		if (!.@dn && .@tab != 6) {
+			setarray .@empty$, "Nothing yet - places you warp to show here", "None yet - Edit favourites in a list", "Nothing unlocked yet", "Nothing unlocked yet", "Nothing unlocked yet", "No era is on - the Keeper of Ages in Prontera";
+			.@opt$[.@n] = .@empty$[.@tab];
+			.@act[.@n] = 1;
+			.@n++;
+		}
+		if (.@tab >= 1 && .@tab <= 4) {
+			.@opt$[.@n] = (.@edit ? "Done editing favourites" : "Edit favourites");
+			.@act[.@n] = 9;
+			.@n++;
+		}
+		.@opt$[.@n] = "Cancel";
+		.@act[.@n] = 0;
+		.@n++;
+		.@s = select(implode(.@opt$, ":")) - 1;
+		.@a = .@act[.@s];
+		if (.@a >= 100 && .@a < 107) {	// a tab
+			.@tab = .@a - 100;
+			.@page = 0;
+			.@edit = 0;
+			.@grp = -1;
+			continue;
+		}
+		if (.@a >= 20000) {	// fx3: a row's star: its favourite toggled, the same tab and page again
+			callfunc "F_PRW_ToggleFav", $@PW_map$[.@a - 20000];
+			continue;
+		}
+		if (.@a >= 10000) {	// wg: a group: its places
+			.@grp = .@a - 10000;
+			.@page = 0;
+			continue;
+		}
+		if (.@a == 5) {	// wg: Back to the groups, that group's row picked
+			.@selg = .@grp;
+			.@grp = -1;
+			continue;
+		}
+		if (.@a == 7 || .@a == 8) {
+			.@page += (.@a == 8 ? 1 : -1);
+			continue;
+		}
+		if (.@a == 1)
+			continue;
+		if (.@a == 9) {
+			.@edit = !.@edit;
+			continue;
+		}
+		if (.@a >= 1000 && .@a < 5000 && .@edit) {
+			callfunc "F_PRW_ToggleFav", $@PW_map$[.@a - 1000];
+			continue;
+		}
+		break;
+	}
+	switch (.@a) {
+	case 0:
+		close;
+	case 2:
+		close2;
+		callfunc "F_PlayROSettings";
+		end;
+	case 3:
+		close2;
+		callfunc "F_ERA_Keeper";
+		end;
+	case 4:
+		mes "[Warper]";
+		mes "Unlock all " + $@PW_n + " places for " + strcharinfo(0) + "?";
+		next;
+		if (select("Unlock all:Cancel") == 2)
+			close;
+		for (.@i = 0; .@i < $@PW_n; .@i++)
+			setd $@PW_pfx$ + $@PW_map$[.@i], 1;
+		callfunc "F_PRW_CapsLines";
+		debugmes "PlayRO warper: GM " + strcharinfo(0) + " unlocked every place";
+		mes "[Warper]";
+		mes "Done: every place is open to you.";
+		close;
+	}
+	if (.@a >= 5000) {	// an era town now on
+		.@r = .@a - 5000;
+		close2;
+		warp $@ERA_r_alt$[.@r], $@ERA_r_x[.@r], $@ERA_r_y[.@r];
+		end;
+	}
+	.@i = .@a - 1000;
+	PRW_last$ = $@PW_map$[.@i];
+	callfunc "F_PRW_Recent", $@PW_map$[.@i];
+	// the dialog's Close first (close2), then the warp and end: nothing of the script is left to run on the new map
+	close2;
+	warp $@PW_map$[.@i], $@PW_x[.@i], $@PW_y[.@i];
+	end;
+}
+
+// F_PRW_Recent("<map>"): the map first in PRW_recent$ (8 kept, no twice)
+function	script	F_PRW_Recent	{
+	.@m$ = getarg(0);
+	.@n = 0;
+	.@new$[.@n] = .@m$;
+	.@n++;
+	for (.@k = 0; .@k < getarraysize(PRW_recent$) && .@n < 8; .@k++)
+		if (PRW_recent$[.@k] != .@m$) {
+			.@new$[.@n] = PRW_recent$[.@k];
+			.@n++;
+		}
+	deletearray PRW_recent$;
+	copyarray PRW_recent$[0], .@new$[0], .@n;
+	return;
+}
+
+// F_PRW_IsFav("<map>"): 1 when the map is a favourite
+function	script	F_PRW_IsFav	{
+	for (.@k = 0; .@k < getarraysize(PRW_fav$); .@k++)
+		if (PRW_fav$[.@k] == getarg(0))
+			return 1;
+	return 0;
+}
+
+// F_PRW_ToggleFav("<map>"): adds the map to the favourites, or takes it off
+function	script	F_PRW_ToggleFav	{
+	.@n = 0;
+	.@had = 0;
+	for (.@k = 0; .@k < getarraysize(PRW_fav$); .@k++) {
+		if (PRW_fav$[.@k] == getarg(0))
+			.@had = 1;
+		else {
+			.@new$[.@n] = PRW_fav$[.@k];
+			.@n++;
+		}
+	}
+	if (!.@had) {
+		.@new$[.@n] = getarg(0);
+		.@n++;
+	}
+	deletearray PRW_fav$;
+	if (.@n)
+		copyarray PRW_fav$[0], .@new$[0], .@n;
+	return;
+}
+
+-	script	Warper#prw	-1,{
+	callfunc "F_PlayROWarper";
+	end;
+}
+
+// Duplicates: stock warper.txt positions (moved: gonryun, izlude, lighthalzen, nameless_n, comodo, veins, xmas)
+//============================================================
+alb2trea,57,70,6	duplicate(Warper#prw)	Warper#prw_tre	811
+alberta,28,240,4	duplicate(Warper#prw)	Warper#prw_alb	811
+aldebaran,145,118,4	duplicate(Warper#prw)	Warper#prw_alde	811
+amatsu,203,87,4	duplicate(Warper#prw)	Warper#prw_ama	811
+ayothaya,209,169,6	duplicate(Warper#prw)	Warper#prw_ayo	811
+comodo,195,156,4	duplicate(Warper#prw)	Warper#prw_com	811
+einbech,59,38,6	duplicate(Warper#prw)	Warper#prw_einbe	811
+einbroch,69,202,4	duplicate(Warper#prw)	Warper#prw_einbr	811
+gef_fild10,71,339,4	duplicate(Warper#prw)	Warper#prw_orc	811
+geffen,124,72,4	duplicate(Warper#prw)	Warper#prw_gef	811
+glast_01,372,308,4	duplicate(Warper#prw)	Warper#prw_glh	811
+gonryun,162,125,4	duplicate(Warper#prw)	Warper#prw_gon	811
+hugel,101,151,4	duplicate(Warper#prw)	Warper#prw_hug	811
+izlu2dun,110,92,4	duplicate(Warper#prw)	Warper#prw_izd	811
+izlude,134,152,4	duplicate(Warper#prw)	Warper#prw_izl	811
+izlude_a,134,152,4	duplicate(Warper#prw)	Warper#prw_izl_a	811
+izlude_b,134,152,4	duplicate(Warper#prw)	Warper#prw_izl_b	811
+izlude_c,134,152,4	duplicate(Warper#prw)	Warper#prw_izl_c	811
+izlude_d,134,152,4	duplicate(Warper#prw)	Warper#prw_izl_d	811
+jawaii,253,138,4	duplicate(Warper#prw)	Warper#prw_jaw	811
+lighthalzen,160,104,4	duplicate(Warper#prw)	Warper#prw_lhz	811
+louyang,208,103,6	duplicate(Warper#prw)	Warper#prw_lou	811
+manuk,274,146,6	duplicate(Warper#prw)	Warper#prw_man	811
+mid_camp,216,288,4	duplicate(Warper#prw)	Warper#prw_mid	811
+mjolnir_02,85,364,4	duplicate(Warper#prw)	Warper#prw_mjo	811
+moc_ruins,64,164,4	duplicate(Warper#prw)	Warper#prw_moc	811
+morocc,159,97,4	duplicate(Warper#prw)	Warper#prw_mor	811
+moscovia,229,191,4	duplicate(Warper#prw)	Warper#prw_mos	811
+nameless_n,256,213,4	duplicate(Warper#prw)	Warper#prw_nam	811
+niflheim,205,179,4	duplicate(Warper#prw)	Warper#prw_nif	811
+pay_arche,42,134,4	duplicate(Warper#prw)	Warper#prw_arc	811
+payon,182,108,4	duplicate(Warper#prw)	Warper#prw_pay	811
+prontera,159,192,4	duplicate(Warper#prw)	Warper#prw_prt	811
+prt_fild05,279,223,6	duplicate(Warper#prw)	Warper#prw_cul	811
+rachel,135,116,4	duplicate(Warper#prw)	Warper#prw_rac	811
+splendide,205,153,4	duplicate(Warper#prw)	Warper#prw_spl	811
+thor_camp,249,76,4	duplicate(Warper#prw)	Warper#prw_thor	811
+umbala,106,150,3	duplicate(Warper#prw)	Warper#prw_umb	811
+veins,213,124,4	duplicate(Warper#prw)	Warper#prw_ve	811
+xmas,152,135,6	duplicate(Warper#prw)	Warper#prw_xmas	811
+yuno,162,47,4	duplicate(Warper#prw)	Warper#prw_yuno	811
+
+// Duplicates (Renewal towns)
+//============================================================
+brasilis,201,222,4	duplicate(Warper#prw)	Warper#prw_bra	811
+dewata,204,186,6	duplicate(Warper#prw)	Warper#prw_dew	811
+dicastes01,194,194,6	duplicate(Warper#prw)	Warper#prw_dic	811
+ecl_in01,51,60,4	duplicate(Warper#prw)	Warper#prw_ecl	811
+lasagna,196,187,4	duplicate(Warper#prw)	Warper#prw_las	811
+malangdo,134,117,6	duplicate(Warper#prw)	Warper#prw_mal	811
+malaya,231,204,4	duplicate(Warper#prw)	Warper#prw_ma	811
+mora,57,152,4	duplicate(Warper#prw)	Warper#prw_mora	811
+
+// sr: registers with server_rules.txt (the client's capability handshake; docs/SERVER-MODS.md's ids)
+-	script	PRS_Mod_warper	-1,{
+	end;
+OnInit:
+	callfunc "F_PRS_Mod", "warper", 1;
+	callfunc "F_PRS_CapsLines", "F_PRW_CapsLines";
+	callfunc "F_PRS_Switch", "warper", "World", "Warpers (free warps to places been to)", "npc/custom/playro/warper.txt";
+	end;
+}

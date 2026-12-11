@@ -1,0 +1,45 @@
+//===== PlayRO ===============================================
+//= Reset Master
+//===== Description: =========================================
+//= Free stat and skill resets at any level and job, beside
+//= the stock Hypnotist (who only serves first classes under
+//= base level 50). Single player, so no price or limit.
+//= A Taekwon Ranker's bonus skill levels come back by
+//= themselves once skill points are spent again.
+//============================================================
+
+izlude,131,175,4	script	Reset Master#playro	4_M_REPAIR,{
+	mes "[Reset Master]";
+	mes "I reset stats and skills at any level, free of charge.";
+	mes "Your points come back to spend again.";
+	next;
+	switch (select("Reset stats:Reset skills:Reset both:Cancel")) {
+	case 1: .@what = 2; break;
+	case 2: .@what = 1; break;
+	case 3: .@what = 3; break;
+	default: close;
+	}
+	mes "[Reset Master]";
+	mes "Are you sure?";
+	next;
+	if (select("Yes, reset:Cancel") != 1)
+		close;
+	if (.@what & 1) {
+		sc_end_class;
+		resetskill;
+	}
+	if (.@what & 2)
+		resetstatus;
+	mes "[Reset Master]";
+	mes "Done. Spend your points wisely.";
+	close;
+}
+
+// sr: registers with server_rules.txt (the client's capability handshake; docs/SERVER-MODS.md's ids)
+-	script	PRS_Mod_reset	-1,{
+	end;
+OnInit:
+	callfunc "F_PRS_Mod", "reset-master", 1;
+	callfunc "F_PRS_Switch", "reset_master", "Quality of life", "Reset Master (free stat and skill reset)", "npc/custom/playro/reset_master.txt";
+	end;
+}

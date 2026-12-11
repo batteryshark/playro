@@ -1,0 +1,21 @@
+# PlayRO cloud save (cloud/README.md): 127.0.0.1:3088, behind an HTTPS reverse proxy
+[Unit]
+Description=PlayRO cloud save
+After=network.target
+
+[Service]
+User=playro
+Group=playro
+ExecStart=/usr/bin/python3 -I /opt/playro-cloud/playro_cloud.py
+Environment=PLAYRO_CLOUD_DATA=/var/lib/playro-cloud PLAYRO_CLOUD_HOST=127.0.0.1 PLAYRO_CLOUD_PORT=3088
+Restart=always
+RestartSec=3
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+StateDirectory=playro-cloud
+StateDirectoryMode=0750
+
+[Install]
+WantedBy=multi-user.target

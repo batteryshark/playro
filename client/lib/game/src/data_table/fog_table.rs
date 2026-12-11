@@ -1,0 +1,30 @@
+use std::sync::OnceLock;
+
+use nostalre_formats::fog_table::FogTable;
+use nostalre_formats::grf::GrfArchive;
+
+static FOG_TABLE: OnceLock<Option<FogTable>> = OnceLock::new();
+
+pub fn fog_table(grf: &GrfArchive) -> Option<&'static FogTable> {
+    FOG_TABLE
+        .get_or_init(
+            // PlayRO: plus data/playro/fogparametertable.txt (the ruined Morroc's fog, as Morroc's)
+            || match super::read_table_with_extras(grf, nostalre_resources::table::FOG_PARAMETER).ok_or("not found") {
+                Ok(data) => match FogTable::parse(&data) {
+                    Ok(table) => {
+                        tracing::info!("Loaded fog table ({} entries)", table.entries.len());
+                        Some(table)
+                    }
+                    Err(e) => {
+                        tracing::warn!("Failed to parse fog table: {e}");
+                        None
+                    }
+                },
+                Err(e) => {
+                    tracing::info!("No fog table in GRF: {e}");
+                    None
+                }
+            },
+        )
+        .as_ref()
+}

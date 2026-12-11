@@ -1,0 +1,101 @@
+//===== nostalRE iOS ===========================================================
+//= NPCs of regular Izlude that its novice copies (izlude_a..d, where new
+//= characters start) lack. Each is a duplicate of the original at the same cell
+//= (the copies' cells are Izlude's: ios/scripts/map-cells.py), so it runs the
+//= original script. Names: the original's with "#iz_<letter>_" before its hidden
+//= part. Upstream's files stay unchanged; loaded last, from the bundle's
+//= npc/scripts_custom.conf (ios/scripts/package.sh).
+//=
+//= Two originals are hidden (cloaked) until a touch area near them reveals them
+//= by name: Jerrymon (illusion quest, quests_illusion_dungeons.txt) and Black
+//= Shadow (HelpMeShorty.txt). Their touch areas name Izlude's NPCs, so each copy
+//= gets the same touch area here, naming the copy on its own map.
+//= Black Shadow's dialogue reveals "Mysterious Creature#fgtg01" by name, which
+//= stays Izlude's: on a copy the quest and its item are the same, but the
+//= creature does not appear beside it during the dialogue.
+//= Not copied: Mercenary Switch (a GM password tool that turns Izlude's
+//= mercenary NPCs, "Mercenary Manager#Sword", on and off by name, on a wall
+//= cell), Mysterious Creature (shown only by Black Shadow's dialogue, by name),
+//= Shorty (the item's dynamic NPC, summoned on any map).
+//==============================================================================
+
+// Touch areas: reveal this map's copies (the map's last letter names them)
+-	script	nostalre_iz_ill_touch	-1,{
+	end;
+OnTouch:
+	.@l$ = charat(strnpcinfo(4), getstrlen(strnpcinfo(4)) - 1);
+	if (ill_underwater > 3)
+		cloakoffnpcself( "Jerrymon#iz_" + .@l$ + "_jerry2" );
+	if (ill_underwater > 6)
+		cloakoffnpcself( "Sirood#iz_" + .@l$ + "_SRD2" );
+	end;
+}
+
+-	script	nostalre_iz_shorty_touch	-1,{
+	end;
+OnTouch:
+	.@l$ = charat(strnpcinfo(4), getstrlen(strnpcinfo(4)) - 1);
+	if (isbegin_quest(14688) == 0 && BaseLevel < 31)
+		cloakoffnpcself( "Black Shadow#iz_" + .@l$ + "_fgtg01" );
+	end;
+}
+
+// izlude_a
+izlude_a,133,149,3	duplicate(GuildWarehouse)	Guild Warehouse Manager#iz_a_izlude	896
+izlude_a,138,183,3	duplicate(Vigilante Penne#doect01)	Vigilante Penne#iz_a_doect01	4_DR_SOLDIER
+izlude_a,126,53,4	duplicate(Sirood#SRD2)	Sirood#iz_a_SRD2	1_M_04
+izlude_a,129,49,4	duplicate(Soup#Soup)	Soup#iz_a_Soup	1_M_02
+izlude_a,135,51,4	duplicate(Raket#Raket)	Raket#iz_a_Raket	1_F_MERCHANT_01
+izlude_a,132,49,5	duplicate(Gein#Gein)	Gein#iz_a_Gein	4W_M_01
+izlude_a,132,54,4	duplicate(Jerrymon#jerry2)	Jerrymon#iz_a_jerry2	1_M_01
+izlude_a,126,53,0	duplicate(nostalre_iz_ill_touch)	#iz_a_SRD1	HIDDEN_WARP_NPC,4,4
+izlude_a,132,54,0	duplicate(nostalre_iz_ill_touch)	#iz_a_jerry1	HIDDEN_WARP_NPC,4,4
+izlude_a,173,210,3	duplicate(Black Shadow#fgtg01)	Black Shadow#iz_a_fgtg01	4_CENERE,5,5
+izlude_a,161,199,0	duplicate(nostalre_iz_shorty_touch)	#iz_a_fgtg01	HIDDEN_WARP_NPC,3,5
+izlude_a,194,209,0	duplicate(nostalre_iz_shorty_touch)	#iz_a_fgtg02	HIDDEN_WARP_NPC,3,5
+izlude_a,173,210,0	duplicate(nostalre_iz_shorty_touch)	#iz_a_fgtg03	HIDDEN_WARP_NPC,3,5
+
+// izlude_b
+izlude_b,133,149,3	duplicate(GuildWarehouse)	Guild Warehouse Manager#iz_b_izlude	896
+izlude_b,138,183,3	duplicate(Vigilante Penne#doect01)	Vigilante Penne#iz_b_doect01	4_DR_SOLDIER
+izlude_b,126,53,4	duplicate(Sirood#SRD2)	Sirood#iz_b_SRD2	1_M_04
+izlude_b,129,49,4	duplicate(Soup#Soup)	Soup#iz_b_Soup	1_M_02
+izlude_b,135,51,4	duplicate(Raket#Raket)	Raket#iz_b_Raket	1_F_MERCHANT_01
+izlude_b,132,49,5	duplicate(Gein#Gein)	Gein#iz_b_Gein	4W_M_01
+izlude_b,132,54,4	duplicate(Jerrymon#jerry2)	Jerrymon#iz_b_jerry2	1_M_01
+izlude_b,126,53,0	duplicate(nostalre_iz_ill_touch)	#iz_b_SRD1	HIDDEN_WARP_NPC,4,4
+izlude_b,132,54,0	duplicate(nostalre_iz_ill_touch)	#iz_b_jerry1	HIDDEN_WARP_NPC,4,4
+izlude_b,173,210,3	duplicate(Black Shadow#fgtg01)	Black Shadow#iz_b_fgtg01	4_CENERE,5,5
+izlude_b,161,199,0	duplicate(nostalre_iz_shorty_touch)	#iz_b_fgtg01	HIDDEN_WARP_NPC,3,5
+izlude_b,194,209,0	duplicate(nostalre_iz_shorty_touch)	#iz_b_fgtg02	HIDDEN_WARP_NPC,3,5
+izlude_b,173,210,0	duplicate(nostalre_iz_shorty_touch)	#iz_b_fgtg03	HIDDEN_WARP_NPC,3,5
+
+// izlude_c
+izlude_c,133,149,3	duplicate(GuildWarehouse)	Guild Warehouse Manager#iz_c_izlude	896
+izlude_c,138,183,3	duplicate(Vigilante Penne#doect01)	Vigilante Penne#iz_c_doect01	4_DR_SOLDIER
+izlude_c,126,53,4	duplicate(Sirood#SRD2)	Sirood#iz_c_SRD2	1_M_04
+izlude_c,129,49,4	duplicate(Soup#Soup)	Soup#iz_c_Soup	1_M_02
+izlude_c,135,51,4	duplicate(Raket#Raket)	Raket#iz_c_Raket	1_F_MERCHANT_01
+izlude_c,132,49,5	duplicate(Gein#Gein)	Gein#iz_c_Gein	4W_M_01
+izlude_c,132,54,4	duplicate(Jerrymon#jerry2)	Jerrymon#iz_c_jerry2	1_M_01
+izlude_c,126,53,0	duplicate(nostalre_iz_ill_touch)	#iz_c_SRD1	HIDDEN_WARP_NPC,4,4
+izlude_c,132,54,0	duplicate(nostalre_iz_ill_touch)	#iz_c_jerry1	HIDDEN_WARP_NPC,4,4
+izlude_c,173,210,3	duplicate(Black Shadow#fgtg01)	Black Shadow#iz_c_fgtg01	4_CENERE,5,5
+izlude_c,161,199,0	duplicate(nostalre_iz_shorty_touch)	#iz_c_fgtg01	HIDDEN_WARP_NPC,3,5
+izlude_c,194,209,0	duplicate(nostalre_iz_shorty_touch)	#iz_c_fgtg02	HIDDEN_WARP_NPC,3,5
+izlude_c,173,210,0	duplicate(nostalre_iz_shorty_touch)	#iz_c_fgtg03	HIDDEN_WARP_NPC,3,5
+
+// izlude_d
+izlude_d,133,149,3	duplicate(GuildWarehouse)	Guild Warehouse Manager#iz_d_izlude	896
+izlude_d,138,183,3	duplicate(Vigilante Penne#doect01)	Vigilante Penne#iz_d_doect01	4_DR_SOLDIER
+izlude_d,126,53,4	duplicate(Sirood#SRD2)	Sirood#iz_d_SRD2	1_M_04
+izlude_d,129,49,4	duplicate(Soup#Soup)	Soup#iz_d_Soup	1_M_02
+izlude_d,135,51,4	duplicate(Raket#Raket)	Raket#iz_d_Raket	1_F_MERCHANT_01
+izlude_d,132,49,5	duplicate(Gein#Gein)	Gein#iz_d_Gein	4W_M_01
+izlude_d,132,54,4	duplicate(Jerrymon#jerry2)	Jerrymon#iz_d_jerry2	1_M_01
+izlude_d,126,53,0	duplicate(nostalre_iz_ill_touch)	#iz_d_SRD1	HIDDEN_WARP_NPC,4,4
+izlude_d,132,54,0	duplicate(nostalre_iz_ill_touch)	#iz_d_jerry1	HIDDEN_WARP_NPC,4,4
+izlude_d,173,210,3	duplicate(Black Shadow#fgtg01)	Black Shadow#iz_d_fgtg01	4_CENERE,5,5
+izlude_d,161,199,0	duplicate(nostalre_iz_shorty_touch)	#iz_d_fgtg01	HIDDEN_WARP_NPC,3,5
+izlude_d,194,209,0	duplicate(nostalre_iz_shorty_touch)	#iz_d_fgtg02	HIDDEN_WARP_NPC,3,5
+izlude_d,173,210,0	duplicate(nostalre_iz_shorty_touch)	#iz_d_fgtg03	HIDDEN_WARP_NPC,3,5

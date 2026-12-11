@@ -1,0 +1,38 @@
+# your game files: only the README is tracked (data/README.md)
+/data/*
+!/data/README.md
+
+# build outputs, caches and project-local toolchains
+/build
+target/
+/.cargo/
+/.rustup/
+DerivedData/
+*.staged/
+__pycache__/
+*.pyc
+
+# packages
+*.ipa
+*.apk
+*.aab
+*.dmg
+*.msi
+*.AppImage
+*.zip
+
+# secrets: cloud-save tokens, signing material
+cloud-save*.txt
+cloud-save*.txt.used
+*token*.txt
+cloud.json
+*.mobileprovision
+*.p12
+*.pem
+*.key
+*.jks
+*.keystore
+.env
+
+.DS_Store
+*.orig

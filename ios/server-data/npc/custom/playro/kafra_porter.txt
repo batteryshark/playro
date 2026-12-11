@@ -1,0 +1,407 @@
+//===== PlayRO ================================================================
+//= pk (d57l, docs/modern/pk.md): the Kafra storage anywhere and a porter who
+//= sells your junk, both earned from a Kafra in Prontera. Script only (stock
+//= rAthena commands): loads on any rAthena.
+//=
+//= Kafra Storage Bell (23648, kRO's own unscripted Ragnarok Zero item): used
+//=   from the bag (or the client's menu tile "Storage", which uses it), opens
+//=   the account's Kafra storage. Not consumed (item db import: NoConsume).
+//=   Refused while a monster within 14 cells has the player as its target
+//=   (chasing or fighting: attacking one makes it target you too), and on
+//=   PvP, WoE and battleground maps. Trading, vending, a chat room and an NPC
+//=   dialog already forbid using an item (clif_parse_UseItem).
+//=   Rule portable_storage (Quality of life, on): off, the Kafra does not
+//=   offer it and the bell refuses.
+//= Tool Dealer Bell (23647, same): the porter. The client sends the bag's
+//=   junk (its own marks; sell guard: never a favourite, worn, refined,
+//=   carded, bound or rental item, nor these bells) by whispers to
+//=   NPC:PRS_Porter; the porter takes the items at once and comes back after
+//=   the rule porter_trip's seconds (45) with the zeny an NPC would pay
+//=   (the item's sell price with the player's own Overcharge, as a shop's
+//=   sale). One trip at a time; a trip outlives a logout (paid at login).
+//=   A pet out shows a money emote when the porter leaves and comes back.
+//=   Rule porter (Quality of life, on); rule porter_trip (seconds, 10-600).
+//=   Used from the bag, the bell asks the client to send the porter
+//=   (PRS|p|u): the client knows the junk, the server does not.
+//=
+//= Earned at the Kafra Porter Office (Prontera 169,192, beside the Wing
+//= Smith; npc-spots.py near 'Wing Smith'): the Storage Bell for 10 Jellopy,
+//= 5 Fluff and 3,000 z (base level 15, Basic Skill 6: what a Kafra's storage
+//= asks); the Tool Dealer Bell after it for 10 Feather of Birds, 10 Clover
+//= and 10,000 z (base level 20). Earned once per account (#PK_STORAGE_BELL,
+//= #PK_PORTER_BELL): a lost bell is replaced for free.
+//=
+//= The wire (dispbottom lines; the client takes PRS| lines out of chat):
+//=   whisper NPC:PRS_Porter  state                 -> PRS|p|s|<away 0/1>|<secs left>|<zeny>|<items>|<trip secs>
+//=                           load#<n>#<i:a,i:a..>  chunk n (1 resets) of the load: client inventory index (the
+//=                                                 wire's, server index + 2) and amount
+//=                           go#<chunks>           send it -> PRS|p|s|1|... or PRS|p|x|<why>
+//=   back                    PRS|p|b|<zeny>|<items> (and a chat line)
+//=   the bell from the bag   PRS|p|u
+//=   storage refused         PRS|k|x|<why>
+//==============================================================================
+
+prontera,169,192,4	script	Kafra Porter Office#playro	4_F_KAFRA1,{
+
+	mes "[Kafra Porter Office]";
+	mes "Welcome to the Kafra Porter Office!";
+	mes "We lend our bells to adventurers who help us out.";
+	next;
+	while (1) {
+		.@st = callfunc("F_PK_On", "portable_storage");
+		.@po = callfunc("F_PK_On", "porter");
+		if (!.@st && !.@po) {
+			mes "[Kafra Porter Office]";
+			mes "Our bells are not in service on this server right now.";
+			close;
+		}
+		.@m$ = (.@st ? "Kafra Storage Bell" + callsub(S_Tag, 0) : "") + ":"
+			+ (.@po ? "Tool Dealer Bell" + callsub(S_Tag, 1) : "") + ":Cancel";
+		.@b = select(.@m$) - 1;
+		if (.@b > 1)
+			close;
+		mes "[Kafra Porter Office]";
+		if (.@b == 0) {
+			mes "^0055FFKafra Storage Bell^000000";
+			mes "Ring it anywhere and your Kafra storage opens.";
+			mes "Not while a monster is after you, and not on PvP or WoE maps.";
+			mes "It's never used up.";
+		} else {
+			mes "^0055FFTool Dealer Bell^000000";
+			mes "A porter takes the items you marked junk to town and sells them for you.";
+			mes "Back in " + callfunc("F_PK_Trip") + " seconds with the zeny.";
+			mes "Favourites, worn, refined and carded items stay with you.";
+		}
+		if (getd(.acct$[.@b])) {
+			if (countitem(.id[.@b])) {
+				mes "You have yours already.";
+				next;
+				continue;
+			}
+			mes "You earned this one already. Here's another, no charge.";
+			next;
+			if (select("Take it:Back") == 1) {
+				callsub S_Give, .@b;
+				close;
+			}
+			continue;
+		}
+		mes "To earn it:";
+		if (.@b == 1)
+			mes "  " + (#PK_STORAGE_BELL ? "^008800" : "^CC0000") + "Earn the Kafra Storage Bell first^000000";
+		mes "  " + (BaseLevel >= .lvl[.@b] ? "^008800" : "^CC0000") + "Base level " + .lvl[.@b] + "^000000";
+		if (.@b == 0)
+			mes "  " + (getskilllv("NV_BASIC") >= 6 ? "^008800" : "^CC0000") + "Basic Skill level 6^000000";
+		explode(.@r$, .mats$[.@b], ",");
+		for (.@j = 0; .@j < getarraysize(.@r$); .@j += 2) {
+			.@id = atoi(.@r$[.@j]);
+			.@need = atoi(.@r$[.@j + 1]);
+			.@have = countitem(.@id);
+			mes "  " + (.@have >= .@need ? "^008800" : "^CC0000") + "<ITEM>" + getitemname(.@id) + "<INFO>" + .@id
+				+ "</INFO></ITEM> " + .@have + "/" + .@need + "^000000";
+		}
+		mes "  " + (Zeny >= .zeny[.@b] ? "^008800" : "^CC0000") + callfunc("F_InsertComma", .zeny[.@b]) + " z^000000";
+		next;
+		if (!callsub(S_Ready, .@b)) {
+			if (select("Back:Cancel") == 2)
+				close;
+			continue;
+		}
+		.@c = select("Hand them over:Back:Cancel");
+		if (.@c == 3)
+			close;
+		if (.@c == 2)
+			continue;
+		mes "[Kafra Porter Office]";
+		if (!callsub(S_Ready, .@b)) {
+			mes "Something's missing. Count again and come back.";
+			close;
+		}
+		for (.@j = 0; .@j < getarraysize(.@r$); .@j += 2)
+			delitem atoi(.@r$[.@j]), atoi(.@r$[.@j + 1]);
+		Zeny -= .zeny[.@b];
+		setd .acct$[.@b], 1;
+		callsub S_Give, .@b;
+		specialeffect2 EF_REFINEOK;
+		mes "Thank you! The ^0055FF" + getitemname(.id[.@b]) + "^000000 is yours to keep.";
+		if (.@b == 0)
+			mes "Use it from your bag, or Storage in the menu.";
+		else
+			mes "Mark junk in your bag, then Porter in the menu sends it.";
+		debugmes "PlayRO pk: " + strcharinfo(0) + " earned " + getitemname(.id[.@b]);
+		close;
+	}
+	end;
+
+// S_Tag(b): " - owned", " - ready" or nothing
+S_Tag:
+	if (countitem(.id[getarg(0)]))
+		return " - owned";
+	if (getd(.acct$[getarg(0)]))
+		return " - replace";
+	if (callsub(S_Ready, getarg(0)))
+		return " - ready";
+	return "";
+
+S_Ready:
+	.@k = getarg(0);
+	if (.@k == 1 && !#PK_STORAGE_BELL)
+		return 0;
+	if (BaseLevel < .lvl[.@k] || (.@k == 0 && getskilllv("NV_BASIC") < 6))
+		return 0;
+	explode(.@q$, .mats$[.@k], ",");
+	for (.@n = 0; .@n < getarraysize(.@q$); .@n += 2)
+		if (countitem(atoi(.@q$[.@n])) < atoi(.@q$[.@n + 1]))
+			return 0;
+	return Zeny >= .zeny[.@k];
+
+S_Give:
+	getitem .id[getarg(0)], 1;
+	return;
+
+OnInit:
+	setarray .id[0], 23648, 23647;
+	setarray .acct$[0], "#PK_STORAGE_BELL", "#PK_PORTER_BELL";
+	setarray .lvl[0], 15, 20;
+	setarray .mats$[0],
+		"909,10,914,5",     // Jellopy (Poring), Fluff (Fabre, Lunatic)
+		"916,10,705,10";    // Feather of Birds (Picky), Clover (Lunatic, Fabre)
+	setarray .zeny[0], 3000, 10000;
+	end;
+}
+
+// The porter: the client's whispers, the trips, and the rules' registration
+-	script	PlayRO_Porter::PRS_Porter	-1,{
+	end;
+
+OnInit:
+	callfunc "F_PRS_Mod", "portable-storage", 1;
+	callfunc "F_PRS_Mod", "porter", 1;
+	callfunc "F_PRS_Rule", "portable_storage", "Quality of life", "toggle", 1, 0, 1, "",
+		"Kafra storage anywhere (Kafra Storage Bell)", "F_PK_RuleGet", "F_PK_RuleSet";
+	callfunc "F_PRS_Rule", "porter", "Quality of life", "toggle", 1, 0, 1, "",
+		"Porter sells your junk (Tool Dealer Bell)", "F_PK_RuleGet", "F_PK_RuleSet";
+	callfunc "F_PRS_Rule", "porter_trip", "Quality of life", "number", 45, 10, 600, "",
+		"Porter's trip (seconds)", "F_PK_RuleGet", "F_PK_RuleSet";
+	debugmes "PlayRO pk: portable storage " + callfunc("F_PK_On", "portable_storage") + ", porter " + callfunc("F_PK_On", "porter") + ", trip " + callfunc("F_PK_Trip") + " s";
+	end;
+
+OnWhisperGlobal:
+	.@verb$ = @whispervar0$;
+	if (.@verb$ == "state") {
+		callfunc "F_PK_State";
+		end;
+	}
+	if (.@verb$ == "load") {
+		if (atoi(@whispervar1$) <= 1) {
+			@PK_load$ = "";
+			@PK_chunks = 0;
+		}
+		@PK_load$ += (@PK_load$ == "" ? "" : ",") + @whispervar2$;
+		@PK_chunks++;
+		end;
+	}
+	if (.@verb$ == "go") {
+		.@why$ = "";
+		if (atoi(@whispervar1$) != @PK_chunks || @PK_load$ == "")
+			.@why$ = "The list didn't arrive whole. Try again.";
+		else
+			.@why$ = callfunc("F_PK_Send", @PK_load$);
+		@PK_load$ = "";
+		@PK_chunks = 0;
+		if (.@why$ != "")
+			dispbottom "PRS|p|x|" + .@why$;
+		end;
+	}
+	dispbottom "PRS|p|x|unknown request";
+	end;
+
+// a trip's end (the timer F_PK_Send set) and a login with a trip under way
+OnBack:
+	callfunc "F_PK_Pay";
+	end;
+
+OnPCLoginEvent:
+	if (!PK_AT)
+		end;
+	.@left = PK_AT - gettimetick(2);
+	if (.@left <= 0)
+		callfunc "F_PK_Pay";
+	else
+		addtimer .@left * 1000, "PRS_Porter::OnBack";
+	end;
+}
+
+// F_PK_On("<rule>"): portable_storage / porter switched on ($PRS_<rule> -1 = off, unset = on)
+function	script	F_PK_On	{
+	return (getd("$PRS_" + getarg(0)) != -1);
+}
+
+// F_PK_Trip: the porter's trip in seconds ($PRS_porter_trip, unset = 45)
+function	script	F_PK_Trip	{
+	return ($PRS_porter_trip ? $PRS_porter_trip : 45);
+}
+
+function	script	F_PK_RuleGet	{
+	if (getarg(0) == "porter_trip")
+		return callfunc("F_PK_Trip");
+	return callfunc("F_PK_On", getarg(0));
+}
+
+// F_PK_RuleSet(<key>, <value>): kept in $PRS_<key> (a toggle's off as -1, the trip's seconds; a default deletes the row)
+function	script	F_PK_RuleSet	{
+	.@var$ = "$PRS_" + getarg(0);
+	.@v = getarg(1);
+	setd .@var$, 0;	// DELETE the row (the default): the next line INSERTs, written at once
+	if (getarg(0) == "porter_trip") {
+		if (.@v != 45)
+			setd .@var$, .@v;
+	} else if (!.@v)
+		setd .@var$, -1;
+	debugmes "PlayRO pk: " + getarg(0) + " " + .@v + " (" + (playerattached() ? strcharinfo(0) : "server") + ")";
+	return;
+}
+
+// F_PK_Storage: the Kafra Storage Bell's use (its item script)
+function	script	F_PK_Storage	{
+	if (!callfunc("F_PK_On", "portable_storage")) {
+		dispbottom "PRS|k|x|The bell is silent: Server Rules > Quality of life > Kafra storage anywhere is off";
+		debugmes "PlayRO pk: storage bell silent for " + strcharinfo(0) + " (portable_storage off)";
+		return;
+	}
+	getmapxy(.@m$, .@x, .@y, BL_PC);
+	if (getmapflag(.@m$, MF_PVP) || getmapflag(.@m$, MF_GVG) || getmapflag(.@m$, MF_GVG_CASTLE) || getmapflag(.@m$, MF_BATTLEGROUND)) {
+		dispbottom "PRS|k|x|Not on a PvP or WoE map";
+		return;
+	}
+	.@why$ = callfunc("F_PK_Combat", .@m$, .@x, .@y);
+	if (.@why$ != "") {
+		dispbottom "PRS|k|x|" + .@why$;
+		debugmes "PlayRO pk: storage refused for " + strcharinfo(0) + " (" + .@why$ + ")";
+		return;
+	}
+	debugmes "PlayRO pk: storage opened by the bell for " + strcharinfo(0) + " on " + .@m$ + " " + .@x + "," + .@y;
+	openstorage;
+	return;
+}
+
+// F_PK_Combat(map, x, y): "" or why not: a monster within 14 cells that has the attached player as its target
+function	script	F_PK_Combat	{
+	.@me = getcharid(3);
+	.@x = getarg(1);
+	.@y = getarg(2);
+	.@n = getareaunits(BL_MOB, getarg(0), .@x - 14, .@y - 14, .@x + 14, .@y + 14, .@mobs);
+	for (.@i = 0; .@i < .@n; .@i++) {
+		// getunitdata pushes a value only for a unit that is gone (-1): a statement, not an expression
+		deletearray .@d;
+		getunitdata .@mobs[.@i], .@d;
+		if (.@d[UMOB_TARGETID] == .@me)
+			return "In combat: " + getunitname(.@mobs[.@i]) + " is after you";
+	}
+	return "";
+}
+
+// F_PK_PorterBell: the Tool Dealer Bell's use: the client sends the junk (it knows the marks)
+function	script	F_PK_PorterBell	{
+	if (!callfunc("F_PK_On", "porter")) {
+		dispbottom "PRS|p|x|The bell is silent: Server Rules > Quality of life > Porter is off";
+		debugmes "PlayRO pk: porter bell silent for " + strcharinfo(0) + " (porter off)";
+		return;
+	}
+	dispbottom "PRS|p|u";
+	callfunc "F_PK_State";
+	return;
+}
+
+// F_PK_State: the porter's state to the attached player
+function	script	F_PK_State	{
+	.@left = (PK_AT ? max(0, PK_AT - gettimetick(2)) : 0);
+	dispbottom "PRS|p|s|" + (PK_AT ? 1 : 0) + "|" + .@left + "|" + PK_ZENY + "|" + PK_N + "|" + callfunc("F_PK_Trip");
+	return;
+}
+
+// F_PK_Send("<i:a,i:a,...>"): the porter leaves with the load; "" or why not. Each line is checked again here (the
+// sell guard is the client's too): the item at that index, unworn, unrefined, no card (a smith's or brewer's name is
+// fine), not favourite, bound or rental, sellable (a sell price), not a bell; the amount at most the stack
+function	script	F_PK_Send	{
+	if (!callfunc("F_PK_On", "porter"))
+		return "The porter is off (Server Rules > Quality of life > Porter)";
+	if (!countitem(23647))
+		return "You need the Tool Dealer Bell (Kafra Porter Office, Prontera)";
+	if (PK_AT)
+		return "The porter is away: back in " + max(0, PK_AT - gettimetick(2)) + " s";
+	explode(.@lines$, getarg(0), ",");
+	getinventorylist;
+	.@oc = getskilllv("MC_OVERCHARGE");
+	.@rate = (.@oc > 0 ? 5 + .@oc * 2 - (.@oc == 10 ? 1 : 0) : 0);
+	.@min = getbattleflag("min_shop_sell");
+	.@zeny = 0;
+	.@items = 0;
+	.@k = 0;
+	for (.@i = 0; .@i < getarraysize(.@lines$); .@i++) {
+		explode(.@p$, .@lines$[.@i], ":");
+		.@idx = atoi(.@p$[0]) - 2;
+		.@amt = atoi(.@p$[1]);
+		deletearray .@p$;
+		.@j = -1;
+		for (.@q = 0; .@q < @inventorylist_count; .@q++)
+			if (@inventorylist_idx[.@q] == .@idx) {
+				.@j = .@q;
+				break;
+			}
+		if (.@j < 0 || .@amt <= 0 || .@amt > @inventorylist_amount[.@j])
+			continue;
+		.@id = @inventorylist_id[.@j];
+		.@c1 = @inventorylist_card1[.@j];
+		.@named = (.@c1 == 254 || .@c1 == 255 || .@c1 == -256);
+		if (@inventorylist_equip[.@j] || @inventorylist_refine[.@j] || @inventorylist_favorite[.@j]
+			|| @inventorylist_bound[.@j] || @inventorylist_expire[.@j] || .@id == 23647 || .@id == 23648)
+			continue;
+		if (!.@named && (.@c1 || @inventorylist_card2[.@j] || @inventorylist_card3[.@j] || @inventorylist_card4[.@j]))
+			continue;
+		.@sell = getiteminfo(.@id, ITEMINFO_SELL);
+		if (.@sell <= 0)
+			continue;
+		.@each = (.@rate ? .@sell * (100 + .@rate) / 100 : .@sell);
+		if (.@each < .@min)
+			.@each = .@min;
+		.@take_idx[.@k] = .@idx;
+		.@take_amt[.@k] = .@amt;
+		.@k++;
+		.@zeny += .@each * .@amt;
+		.@items += .@amt;
+	}
+	if (!.@k)
+		return "Nothing the porter can sell";
+	for (.@i = 0; .@i < .@k; .@i++)
+		delitemidx .@take_idx[.@i], .@take_amt[.@i];
+	.@trip = callfunc("F_PK_Trip");
+	PK_ZENY = .@zeny;
+	PK_N = .@items;
+	PK_AT = gettimetick(2) + .@trip;
+	addtimer .@trip * 1000, "PRS_Porter::OnBack";
+	if (getpetinfo(PETINFO_ID))
+		emotion ET_MONEY, getpetinfo(PETINFO_BLOCKID);
+	dispbottom "The porter leaves for town with " + .@items + " item" + (.@items == 1 ? "" : "s") + " (" + .@k + " stack" + (.@k == 1 ? "" : "s") + "): back in " + .@trip + " s.";
+	callfunc "F_PK_State";
+	debugmes "PlayRO pk: porter left " + strcharinfo(0) + " with " + .@items + " items in " + .@k + " stacks, " + .@zeny + " z due in " + .@trip + " s (overcharge " + .@rate + "%)";
+	return "";
+}
+
+// F_PK_Pay: the porter is back: the zeny, once
+function	script	F_PK_Pay	{
+	if (!PK_AT || PK_AT > gettimetick(2) + 1)
+		return;
+	.@z = PK_ZENY;
+	.@n = PK_N;
+	PK_AT = 0;
+	PK_ZENY = 0;
+	PK_N = 0;
+	Zeny += .@z;
+	if (getpetinfo(PETINFO_ID))
+		emotion ET_MONEY, getpetinfo(PETINFO_BLOCKID);
+	dispbottom "The porter is back: " + .@n + " item" + (.@n == 1 ? "" : "s") + " sold for " + callfunc("F_InsertComma", .@z) + " z.";
+	dispbottom "PRS|p|b|" + .@z + "|" + .@n;
+	debugmes "PlayRO pk: porter back to " + strcharinfo(0) + ": " + .@n + " items, " + .@z + " z paid";
+	return;
+}

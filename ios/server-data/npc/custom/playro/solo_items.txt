@@ -1,0 +1,46 @@
+//===== PlayRO ================================================================
+//= qs (docs/modern/qs.md): one player on the server, so no one to keep an item
+//= from. Two rules over our server's battle flags (C++, playro_server 20261113):
+//=   solo_item_storage  the account's Kafra storage and the cart take items the
+//=                      item db flags NoStorage / NoCart (the First aid Box
+//=                      chain's potions and crates, quest items) and
+//=                      character-bound items (they stay bound); a guild's
+//=                      storage keeps the stock rule
+//=   solo_item_drop     the player's own drop takes NoDrop and bound items
+//= Both on by default (conf/battle/player.conf). Kept in $PRS_solo_item_storage
+//= and $PRS_solo_item_drop (the flag's value, 0 as -1; unset = the conf's).
+//= Server Rules > Quality of life. The client gates its words on the mods
+//= solo-item-storage and solo-item-drop (ServerCaps::on).
+//==============================================================================
+
+-	script	PlayRO_SoloItems	-1,{
+	end;
+
+OnInit:
+	if ($PRS_solo_item_storage)
+		setbattleflag "solo_item_storage", ($PRS_solo_item_storage == -1 ? 0 : $PRS_solo_item_storage);
+	if ($PRS_solo_item_drop)
+		setbattleflag "solo_item_drop", ($PRS_solo_item_drop == -1 ? 0 : $PRS_solo_item_drop);
+	callfunc "F_PRS_ModCpp", "solo-item-storage", 20261113;
+	callfunc "F_PRS_ModCpp", "solo-item-drop", 20261113;
+	if (getbattleflag("playro_server") >= 20261113) {
+		callfunc "F_PRS_Rule", "solo_item_storage", "Quality of life", "toggle", 1, 0, 1, "",
+			"Store any item (Kafra, cart)", "flag:solo_item_storage", "F_PRS_SoloItemSet";
+		callfunc "F_PRS_Rule", "solo_item_drop", "Quality of life", "toggle", 1, 0, 1, "",
+			"Drop any item", "flag:solo_item_drop", "F_PRS_SoloItemSet";
+	}
+	debugmes "PlayRO solo items: storage " + getbattleflag("solo_item_storage") + ", drop " + getbattleflag("solo_item_drop");
+	end;
+}
+
+// F_PRS_SoloItemSet(<key>, <value>): the battle flag of the same name, kept in $PRS_<key> (F_PRS_RuleSet's)
+function	script	F_PRS_SoloItemSet	{
+	.@k$ = getarg(0);
+	.@v = getarg(1);
+	setbattleflag .@k$, .@v;
+	setd "$PRS_" + .@k$, 0;	// DELETE the row (on: the default): the next line INSERTs, written at once
+	if (.@v != 1)
+		setd "$PRS_" + .@k$, (.@v == 0 ? -1 : .@v);
+	debugmes "PlayRO solo items: " + .@k$ + " " + .@v + " (" + (playerattached() ? strcharinfo(0) : "server") + ")";
+	return;
+}

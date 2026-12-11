@@ -1,0 +1,8 @@
+# PlayRO for Linux (docs/modern/ai.md): the test image, a stand-in for SteamOS 3 (Arch Linux) without its desktop.
+# linux/build.sh test runs the AppImage here: ldd against Arch's libraries, then its headless server test. alsa-lib
+# is the one library PlayRO needs that a bare Arch image lacks (SteamOS and every desktop Linux have it).
+FROM archlinux:latest
+# pacman's download sandbox (seccomp, the alpm user) fails under Docker Desktop's amd64 emulation: off for the build
+RUN sed -i 's/^#\?DisableSandbox.*/DisableSandbox/' /etc/pacman.conf && grep -q '^DisableSandbox' /etc/pacman.conf \
+	|| sed -i '/^\[options\]/a DisableSandbox' /etc/pacman.conf; \
+	pacman -Sy --noconfirm --needed alsa-lib && pacman -Scc --noconfirm

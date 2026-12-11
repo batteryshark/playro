@@ -1,0 +1,43 @@
+# PlayRO for Linux x86_64 (docs/modern/ai.md): the Steam Deck (SteamOS 3) and Linux PCs, shipped as one AppImage
+# (linux/build.sh). The Linux twin of windows/host and mac/host, built from the main tree: one process runs rAthena's
+# login/char/map servers in-process (each an ELF shared object from deck/servers/build-servers.sh, on its own thread)
+# and nostalRE's client on the main thread with the handheld profile on. The iOS host's portable modules (account,
+# chars, compare, query, save_data, cloud_save, data_version, ...) and the Deck host's Linux modules (lifecycle: signals
+# and logind's sleep; pad: gilrs with Steam Input's virtual pad first; keyboard: Steam's; save: export/import on the
+# command line) are used by path. Compiled in Docker (linux/Dockerfile, Ubuntu 20.04), never on the Mac itself.
+# Its own workspace; Cargo.lock started as a copy of windows/host/Cargo.lock so the same dependency versions build.
+[package]
+name = "playro-linux"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "PlayRO"
+path = "src/main.rs"
+
+[dependencies]
+nostalre-client = { path = "../../client/client" }
+winit = "0.30"
+serde_json = "1.0"
+tracing = "0.1.41"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "env-filter"] }
+libc = "0.2"
+loose-names = { path = "../../ios/loose-names" }
+# controllers and their rumble (evdev + udev): Steam Input's virtual Xbox pad, or any pad the kernel knows
+gilrs = "0.11"
+# logind's PrepareForSleep and its delay inhibitor (deck/host/src/lifecycle.rs)
+zbus = { version = "5", default-features = false, features = ["blocking-api", "async-io"] }
+# d31: cloud save (ios/host/src/cloud_save.rs): HTTPS to the player's server, the save's sha256
+ureq = { version = "2.12", default-features = false, features = ["tls", "json"] }
+sha2 = "0.10"
+
+[workspace]
+
+[profile.release]
+debug = 1
+panic = "unwind"
+
+# as client/Cargo.toml: winit 0.30.12 vendored (patches apply only from the root workspace)
+[patch.crates-io]
+winit = { path = "../../client/vendor/winit" }

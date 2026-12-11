@@ -1,0 +1,45 @@
+//===== PlayRO ================================================================
+//= Payon Forest 5 and 11 (d47). Renewal rAthena turns these two fields off
+//= (npc/re/warps/fields/payon_fild.txt, npc/re/mobs/fields/payon.txt:
+//= "Disabled on Renewal"), but the server still loads both maps and our
+//= client's data has them, with their exits on the minimaps: pay_fild02's
+//= bottom-centre exit (to pay_fild05) and west exit (to pay_fild11) showed on
+//= the map and led nowhere. The client's .gat and the server's map cache agree
+//= on every cell of these maps. Here: the pre-renewal links back (npc/pre-re/
+//= warps/fields/payon_fild.txt, morroc_fild.txt) and the pre-renewal monsters
+//= (npc/pre-re/mobs/fields/payon.txt), less Eddga (Renewal has him on
+//= pay_fild10).
+//==============================================================================
+
+// warps (pre-renewal cells)
+pay_fild02,134,16,0	warp	payf04	5,2,pay_fild05,127,375
+pay_fild02,16,175,0	warp	payf06	2,4,pay_fild11,294,135
+pay_fild05,127,378,0	warp	payf04-1	4,2,pay_fild02,134,19
+pay_fild05,271,284,0	warp	payf10	2,4,pay_fild06,31,288
+pay_fild06,28,288,0	warp	payf10-1	2,2,pay_fild05,268,284
+pay_fild11,297,135,0	warp	payf06-1	2,4,pay_fild02,19,175
+pay_fild11,38,330,0	warp	payf004	4,2,moc_fild03,179,19
+moc_fild03,179,16,0	warp	mocf013	4,2,pay_fild11,38,327
+
+// pay_fild05 - Payon Forest
+pay_fild05,0,0	monster	Dragon Tail	1321,5
+pay_fild05,0,0	monster	Poporing	1031,20
+pay_fild05,0,0	monster	Poison Spore	1077,65
+pay_fild05,95,147,5,5	monster	Green Plant	1080,4,900000,450000
+pay_fild05,86,90,5,5	monster	Green Plant	1080,4,900000,450000
+
+// pay_fild11 - Payon Forest
+pay_fild11,0,0	monster	Greatest General	1277,30
+pay_fild11,0,0	monster	Nine Tail	1180,60,180000
+pay_fild11,0,0	monster	Dragon Tail	1321,50,180000
+pay_fild11,241,162,5,5	monster	Red Mushroom	1085,3,360000,180000
+pay_fild11,66,293,5,5	monster	Red Mushroom	1085,3,360000,180000
+
+// sr: registers with server_rules.txt (the client's capability handshake; docs/SERVER-MODS.md's ids)
+-	script	PRS_Mod_payfld	-1,{
+	end;
+OnInit:
+	callfunc "F_PRS_Mod", "payon-fields", 1;
+	callfunc "F_PRS_Switch", "payon_fields", "World", "Payon Forest 5 and 11 links", "npc/custom/playro/payon_fields.txt";
+	end;
+}

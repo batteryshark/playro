@@ -1,0 +1,34 @@
+//===== nostalRE iOS ===========================================================
+//= Monsters for the novice copies of Prontera Field 8 (prt_fild08a..d).
+//= The 2025 Izlude copies (izlude_a..d, where new characters start) lead west
+//= into these fields, and their only spawns are in npc/re/mobs/academy.txt,
+//= which npc/re/scripts_monsters.conf leaves commented out. That file also
+//= spawns prt_fild08, new_1-3, treasure_n1 and treasure_n2, which other loaded
+//= files already spawn, so only these four maps' lines are taken from it,
+//= unchanged. Loaded by conf/import/map_conf.txt (ios/scripts/package.sh).
+//==============================================================================
+
+prt_fild08a,0,0	monster	Poring	1002,110,5000
+prt_fild08a,0,0	monster	Lunatic	1063,100,5000
+prt_fild08a,0,0	monster	Fabre	1007,100,5000
+prt_fild08a,0,0	monster	Little Poring	2398,30,50000
+prt_fild08b,0,0	monster	Poring	1002,110,5000
+prt_fild08b,0,0	monster	Lunatic	1063,100,5000
+prt_fild08b,0,0	monster	Fabre	1007,100,5000
+prt_fild08b,0,0	monster	Little Poring	2398,30,50000
+prt_fild08c,0,0	monster	Poring	1002,110,5000
+prt_fild08c,0,0	monster	Lunatic	1063,100,5000
+prt_fild08c,0,0	monster	Fabre	1007,100,5000
+prt_fild08c,0,0	monster	Little Poring	2398,30,50000
+prt_fild08d,0,0	monster	Poring	1002,110,5000
+prt_fild08d,0,0	monster	Lunatic	1063,100,5000
+prt_fild08d,0,0	monster	Fabre	1007,100,5000
+prt_fild08d,0,0	monster	Little Poring	2398,30,50000
+
+// sr: registers with server_rules.txt (the client's capability handshake; docs/SERVER-MODS.md's ids)
+-	script	PRS_Mod_nostalre	-1,{
+	end;
+OnInit:
+	callfunc "F_PRS_Mod", "nostalre-world", 1;
+	end;
+}

@@ -1,0 +1,32 @@
+// PlayRO era maps: rows added to the archive's fogparametertable.txt (ruined Morroc: Morroc's fog)
+morocc_fut.rsw#
+0.2#
+0.95#
+0xffB37D60#
+0.3#
+// PlayRO d50: Classic Alberta and the Christmas towns: their towns' fog
+alberta_old.rsw#
+0.3#
+0.9#
+0xffffffff#
+0.3#
+alb_xmas.rsw#
+0.3#
+0.9#
+0xffffffff#
+0.3#
+prt_xmas.rsw#
+0.23#
+0.9#
+0xffffffff#
+0.3#
+gef_xmas.rsw#
+0.2#
+0.95#
+0xffD7A8FF#
+0.3#
+alde_xmas.rsw#
+0.2#
+0.9#
+0xffffffff#
+0.3#

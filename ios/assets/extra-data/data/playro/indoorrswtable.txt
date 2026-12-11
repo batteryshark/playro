@@ -1,0 +1,11 @@
+// PlayRO: Classic Payon, rows added to the archive's indoorrswtable.txt
+pa2_in01.rsw#
+// PlayRO d50: the Christmas church
+prt_chxmas.rsw#
+// PlayRO fe: the Novice cabins (a new character's first map, its save point): kRO's table leaves them out, so the
+// camera looked from the south across the cabin's wall, whose black top hid the player and half the room
+iz_int.rsw#
+iz_int01.rsw#
+iz_int02.rsw#
+iz_int03.rsw#
+iz_int04.rsw#

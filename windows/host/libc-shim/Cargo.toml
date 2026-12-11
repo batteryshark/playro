@@ -1,0 +1,16 @@
+# windows/host's `libc`: the libc crate, plus the few POSIX calls the shared ios/host modules make (localtime_r,
+# nl_langinfo(T_FMT)), so save_data.rs, cloud_save.rs and device.rs are used by path unchanged, as on the Mac and Deck
+[package]
+name = "playro-libc-shim"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Globalization"] }

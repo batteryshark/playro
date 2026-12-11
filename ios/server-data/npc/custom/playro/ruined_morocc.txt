@@ -1,0 +1,149 @@
+//===== PlayRO ================================================================
+//= Ruined Morroc (d49, TODO 27): the Episode 12 town after Satan Morroc's
+//= awakening (morocc_fut), switched on in Server Settings > Era - Morroc
+//= (Current / Ruined). Same mechanism as Classic Payon (old_payon.txt):
+//= Ruined sends every arrival on morocc to morocc_fut (our rAthena's
+//= setmapredirect): the five roads in arrive at the ruined town's own exits
+//= (the same cells: the two maps share their frame and gates), anything else
+//= (warper, Kafra teleport, save point, @go, moc_fild20's guards, a login
+//= there) at the south plaza. Current sends morocc_fut back to morocc. Applies
+//= at once, no restart.
+//=
+//= Map: the official iRO December 2008 patch (morocc.rsw/gnd/gat and its
+//= minimap), shipped as morocc_fut (data/era-maps; the rsw's own gnd/
+//= gat names changed to match). Every texture, model and sound it uses is in
+//= our data.grf. The central castle and oasis are a crater (no cells).
+//=
+//= The buildings are rubble: no doors (morocc_in stays reachable from today's
+//= Morroc, through the Mysterious Man). Services set up in the south plaza as
+//= today's Morroc NPCs (duplicate): Kafra (saves in morocc_fut), tool, weapon
+//= and armor dealers, refiners (Aragham, Abdula, Sade), a makeshift inn
+//= (save / rest), our warper and healer; Wickebine (the Blacksmith job quest)
+//= stays at her cell. A few refugees and guards. Not written: the Satan
+//= Morroc storyline and "Rebuilding the Destroyed Morroc" (TODO 27).
+//==============================================================================
+
+// The setting: $PRS_era_morocc (1 on), applied by the era registry (era_keeper.txt, d50: the Keeper of Ages in Prontera;
+// F_PRS_EraMorocc still works and applies every era)
+
+// Time rift: ruined Morroc <-> today's Morroc (today's side only while Ruined is on) ---------------------------------
+morocc_fut,156,66,4	script	Mysterious Man#prm_old	4_M_SAGE_C,{
+	mes "[Mysterious Man]";
+	mes "Morroc, the day after the Demon God woke... Behind a thin fold of time stands the Morroc that was rebuilt, with its houses, its guilds and its shops.";
+	next;
+	mes "[Mysterious Man]";
+	mes "I can send you across. Leave it by any road and the desert will bring you back to these ruins.";
+	next;
+	if (select("Send me to today's Morroc:Not now") == 2) {
+		mes "[Mysterious Man]";
+		mes "As you wish.";
+		close;
+	}
+	close2;
+	specialeffect2 EF_TELEPORTATION;
+	@playro_cross = 1;	// past the map redirect, once (pc_setpos)
+	warp "morocc", 160, 90;
+	end;
+}
+
+morocc,162,92,3	script	Mysterious Man#prm_today	4_M_SAGE_C,{
+	mes "[Mysterious Man]";
+	mes "You came through the fold of time. Shall I send you back to the ruins?";
+	next;
+	if (select("Back to the ruins:Not yet") == 2) {
+		mes "[Mysterious Man]";
+		mes "Take your time. Any road out of here leads back there anyway.";
+		close;
+	}
+	close2;
+	specialeffect2 EF_TELEPORTATION;
+	warp "morocc_fut", 160, 62;
+	end;
+}
+
+// Warps: the town's five gates (stock npc/warps/cities/morroc.txt's cells, all open on the ruined map) -------------
+morocc_fut,160,17,0	warp	prmwarp01	2,2,moc_fild12,159,378
+morocc_fut,160,297,0	warp	prmwarp02	2,2,moc_fild07,198,25
+morocc_fut,27,294,0	warp	prmwarp03	2,5,moc_ruins,156,42
+morocc_fut,24,164,0	warp	prmwarp04	1,2,moc_fild19,164,107
+morocc_fut,299,207,0	warp	prmwarp05	2,2,moc_fild20,36,177
+
+// Mapflags: as Morroc's (npc/mapflag/*.txt) -------------------------------------------------------------------------
+// (no town flag: renewal gives it to moc_ruins, not morocc)
+morocc_fut	mapflag	pvp	off
+morocc_fut	mapflag	nobranch
+morocc_fut	mapflag	nopenalty
+morocc_fut	mapflag	nightenabled
+morocc_fut	mapflag	reset
+morocc_fut	mapflag	restricted	7
+
+// Services in the south plaza: today's Morroc NPCs ------------------------------------------------------------------
+morocc_fut,158,72,4	script	Kafra Employee::kaf_morocc_fut	113,{
+	cutin "kafra_05",2;
+	callfunc "F_KafSet";
+	mes "[Kafra Employee]";
+	mes "The Kafra Corporation stays at your side, even here.";
+	mes "How may I be of assistance?";
+	callfunc "F_Kafra",5,0,0,60,930;
+	savepoint "morocc_fut",160,60,1,1;
+	callfunc "F_KafEnd",0,1,"in the ruins of Morroc";
+}
+morocc_fut,162,72,4	duplicate(Warper#prw)	Warper#prw_mocfut	811
+morocc_fut,165,72,4	duplicate(Healer#prh)	Healer#prh_mocfut	95
+morocc_fut,150,46,6	duplicate(Tool Dealer#Extended_Moc3)	Tool Dealer#mocfut	58
+morocc_fut,153,46,6	duplicate(Weapon Dealer#moc1)	Weapon Dealer#mocfut	58
+morocc_fut,156,46,6	duplicate(Armor Dealer#moc)	Armor Dealer#mocfut	58
+morocc_fut,165,46,4	duplicate(Aragham)	Aragham#mocfut	4W_M_03
+morocc_fut,168,46,4	duplicate(Abdula)	Abdula#mocfut	99
+morocc_fut,171,46,4	duplicate(Sade)	Sade#mocfut	99
+morocc_fut,27,112,4	duplicate(Wickebine#BLS)	Wickebine#mocfut	725
+
+morocc_fut,166,62,4	script	Hasna#mocfut	53,{
+	callfunc "F_InnMaid","[Hasna]","the refugees' tent inn","morocc_fut",162,60;
+	end;
+}
+
+// Refugees and guards ------------------------------------------------------------------------------------------------
+morocc_fut,153,71,6	script	Refugee#prm1	4W_M_03,{
+	mes "[Refugee]";
+	mes "The ground split open in the middle of the night. The castle, the oasis... all of it fell into the dark.";
+	next;
+	mes "[Refugee]";
+	mes "We dug out what we could. Now we sleep under the stars and wait for Prontera's soldiers.";
+	close;
+}
+
+morocc_fut,170,66,4	script	Refugee#prm2	99,{
+	mes "[Old Merchant]";
+	mes "Forty years I sold carpets by that oasis. Now there's only a hole that breathes smoke.";
+	mes "Don't go near the edge, adventurer. Things crawl out of it at night.";
+	close;
+}
+
+morocc_fut,158,40,4	script	Volunteer#prm3	745,{
+	mes "[Volunteer]";
+	mes "Hand me that beam! ...Oh, sorry, I thought you were with the rebuilding crew.";
+	mes "If you have strong arms, the people here could use them.";
+	close;
+}
+
+morocc_fut,160,24,4	script	Soldier#prm4	707,{
+	mes "[Prontera Soldier]";
+	mes "Halt. ...Fine, go in. The south plaza is safe; the Kafra and the traders set up there.";
+	mes "Stay away from the crater.";
+	close;
+}
+
+morocc_fut,30,286,4	script	Soldier#prm5	707,{
+	mes "[Prontera Soldier]";
+	mes "The road to the pyramids still holds. The Thieves' Guild is in its cellars, as always.";
+	close;
+}
+
+// sr: registers with server_rules.txt (the client's capability handshake; docs/SERVER-MODS.md's ids)
+-	script	PRS_Mod_morocfut	-1,{
+	end;
+OnInit:
+	callfunc "F_PRS_ModCpp", "era-morocc", 20261112;
+	end;
+}

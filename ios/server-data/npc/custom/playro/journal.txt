@@ -1,0 +1,404 @@
+//===== PlayRO ================================================================
+//= mF (Goals): the Journal's counters and PlayRO's own achievements.
+//= The counters are permanent character variables (saved with the character,
+//= so they follow the save and cloud save):
+//=   PRJ_km[] / PRJ_kn[]  bestiary: monster ids met, in order, and how many of
+//=                        each the character defeated (0: seen, not defeated)
+//=   PRJ_mvp[]            the MVPs defeated, each once
+//=   PRJ_maps$[]          maps visited, each once
+//=   PRJ_known$[]         fw: maps known from before the world map's fog (seeded once:
+//=                        the save point, the map stood on, the warper's unlocks, and
+//=                        the client's part: where the monsters defeated live); shown
+//=                        unfogged, not counted as visited (no Explorer achievement)
+//=   PRJ_fw               fw: 1 once the character's known maps were seeded
+//=   PRJ_cards[]          cards ever owned (the client reports them)
+//=   PRJ_items[]          jx: items ever owned (the client reports the bag, cart and storage it sees; seeded once
+//=                        from the bag, the cart and the account's storage: PRJ_iseed 1 once done). Rule
+//=                        journal_items ($PRS_journal_items, -1 = off: nothing kept or sent)
+//=   PRJ_kills PRJ_deaths PRJ_mvps (MVP kills) PRJ_min (minutes played)
+//=   PRJ_walk (cells walked, the client reports) PRJ_zeny (zeny earned: the rises
+//=   of the purse between samples) PRJ_zlast (the last sample) PRJ_sets (card
+//=   sets complete, the client reports) PRJ_since (first day)
+//= The client (lib/game/src/journal) talks to it with a whisper to NPC:PRS_Journal (sr, d57h; older clients
+//= with the @journal command, still bound) and the same words:
+//=   @journal sync          everything, as PRJ| lines (dispbottom), then PRJ|e
+//=   @journal map <map>     a map entered
+//=   @journal seen <id,..>  monsters seen
+//=   @journal walk <n>      cells walked since the last report
+//=   @journal card <id,..>  cards owned now
+//=   @journal sets <n>      card sets complete now
+//=   @journal save          the save point (d56a: the world map's marker)
+//=   @journal seed <map,..> fw: known maps (the client's part of the seed, while PRJ_fw is 0)
+//=   @journal seed done     fw: the seed is complete (PRJ_fw = 1)
+//=   @journal item <id,..>  jx: items owned now (rule journal_items)
+//=   @journal drops <mob,..> jx: the drop rates this server uses for those monsters (rule drop_lookup): rAthena's
+//=                          rates after its item_rate_* / mob_item_ratio / min-max adjustment (getmobdrops), one
+//=                          PRJ|d|<mob>|<item>:<rate>,.. line each, then PRJ|dm|<item_rate_mvp>,<min>,<max>,<log>
+//=                          (the MVP rewards' adjustment, which getmobdrops does not list)
+//= and gets PRJ|s|k=v;.. (counters), PRJ|k|id:n,.. (bestiary), PRJ|m|map,..,
+//= PRJ|c|id,.., PRJ|p|map,x,y (save point), PRJ|f|map,.. (fw: known maps; fw=0/1 in PRJ|s), PRJ|i|id,..
+//= (jx: items found) back. Achievements 900000+ (db/import/achievement_db.yml,
+//= ios/scripts/playro-achievements.py): the ones with no Group are completed
+//= here.
+//==============================================================================
+
+-	script	PlayRO_Journal::PRS_Journal	-1,{
+	end;
+
+OnInit:
+	bindatcmd "journal", strnpcinfo(3) + "::OnCmd", 0, 99;
+	// the towns of achievements 904001.. (playro-achievements.py TOWNS, same order)
+	setarray .towns$[0], "prontera", "izlude", "geffen", "payon", "morocc", "alberta", "aldebaran", "yuno",
+		"comodo", "umbala", "niflheim", "amatsu", "gonryun", "louyang", "ayothaya", "einbroch", "lighthalzen",
+		"hugel", "rachel", "veins", "moscovia";
+	end;
+
+OnPCLoginEvent:
+	if (!PRJ_since)
+		PRJ_since = gettimetick(2);
+	PRJ_zlast = Zeny;
+	addtimer 60000, strnpcinfo(3) + "::OnMinute";
+	end;
+
+OnMinute:
+	PRJ_min++;
+	callsub S_Zeny;
+	if (PRJ_min >= 60) callsub S_Done, 908001;
+	if (PRJ_min >= 600) callsub S_Done, 908002;
+	if (PRJ_min >= 3000) callsub S_Done, 908003;
+	if (PRJ_min >= 6000) callsub S_Done, 908004;
+	dispbottom "PRJ|s|min=" + PRJ_min + ";zeny=" + PRJ_zeny;
+	addtimer 60000, strnpcinfo(3) + "::OnMinute";
+	end;
+
+OnPCDieEvent:
+	PRJ_deaths++;
+	callsub S_Done, 900008;
+	dispbottom "PRJ|s|deaths=" + PRJ_deaths;
+	end;
+
+OnNPCKillEvent:
+	.@id = killedrid;
+	PRJ_kills++;
+	.@i = inarray(PRJ_km, .@id);
+	if (.@i < 0) {
+		.@i = getarraysize(PRJ_km);
+		PRJ_km[.@i] = .@id;
+		PRJ_kn[.@i] = 0;
+	}
+	PRJ_kn[.@i]++;
+	if (getmonsterinfo(.@id, MOB_MVPEXP) > 0) {
+		PRJ_mvps++;
+		if (inarray(PRJ_mvp, .@id) < 0)
+			PRJ_mvp[getarraysize(PRJ_mvp)] = .@id;
+		.@m = getarraysize(PRJ_mvp);
+		callsub S_Done, 900010;
+		if (.@m >= 10) callsub S_Done, 900011;
+		if (.@m >= 25) callsub S_Done, 900012;
+	}
+	callsub S_Zeny;
+	callsub S_Done, 900001;
+	if (PRJ_kills >= 100) callsub S_Done, 900002;
+	if (PRJ_kills >= 1000) callsub S_Done, 900003;
+	if (PRJ_kills >= 10000) callsub S_Done, 900004;
+	if (PRJ_kn[.@i] == 1) {	// a new kind defeated
+		.@kinds = 0;
+		.@n = getarraysize(PRJ_kn);
+		for (.@j = 0; .@j < .@n; .@j++)
+			if (PRJ_kn[.@j] > 0) .@kinds++;
+		if (.@kinds >= 25) callsub S_Done, 900005;
+		if (.@kinds >= 100) callsub S_Done, 900006;
+		if (.@kinds >= 250) callsub S_Done, 900007;
+	}
+	dispbottom "PRJ|k|" + .@id + ":" + PRJ_kn[.@i];
+	dispbottom "PRJ|s|kills=" + PRJ_kills + ";mvps=" + PRJ_mvps + ";zeny=" + PRJ_zeny;
+	end;
+
+// sr: the client's channel since d57h: a whisper to NPC:PRS_Journal with the same words ("sync", "map prt_fild08",
+// ...): nothing in public chat even on a server without this script (the whisper finds no one there), where a
+// group-0 player's unknown @journal went out as public chat. @journal stays for older clients.
+OnWhisperGlobal:
+	explode(.@atcmd_parameters$, @whispervar0$, " ");
+OnCmd:
+	.@verb$ = .@atcmd_parameters$[0];
+	.@arg$ = .@atcmd_parameters$[1];
+	if (.@verb$ == "sync") {
+		callsub S_Zeny;
+		callsub S_Sync;
+	} else if (.@verb$ == "save") {
+		callsub S_Save;
+	} else if (.@verb$ == "map") {
+		callsub S_Map, .@arg$;
+	} else if (.@verb$ == "seed") {
+		if (PRJ_fw)
+			end;
+		if (.@arg$ == "done") {
+			PRJ_fw = 1;
+			debugmes "PlayRO journal: " + strcharinfo(0) + " fog seeded, " + getarraysize(PRJ_known$) + " known maps";
+			dispbottom "PRJ|s|fw=1";
+			end;
+		}
+		explode(.@maps$, .@arg$, ",");
+		.@n = getarraysize(.@maps$);
+		.@out$ = "";
+		for (.@j = 0; .@j < .@n; .@j++) {
+			.@m$ = .@maps$[.@j];
+			if (.@m$ == "" || getmapusers(.@m$) < 0 || inarray(PRJ_maps$, .@m$) >= 0 || inarray(PRJ_known$, .@m$) >= 0)
+				continue;
+			PRJ_known$[getarraysize(PRJ_known$)] = .@m$;
+			.@out$ += (.@out$ == "" ? "" : ",") + .@m$;
+		}
+		if (.@out$ != "")
+			dispbottom "PRJ|f|" + .@out$;
+		// d57: the fog seed's guesses are the world map's only, never the warper's (a place there must be entered)
+	} else if (.@verb$ == "seen") {
+		explode(.@ids$, .@arg$, ",");
+		.@n = getarraysize(.@ids$);
+		.@out$ = "";
+		for (.@j = 0; .@j < .@n; .@j++) {
+			.@id = atoi(.@ids$[.@j]);
+			if (.@id <= 0 || inarray(PRJ_km, .@id) >= 0)
+				continue;
+			.@i = getarraysize(PRJ_km);
+			PRJ_km[.@i] = .@id;
+			PRJ_kn[.@i] = 0;
+			.@out$ += (.@out$ == "" ? "" : ",") + .@id + ":0";
+		}
+		if (.@out$ != "")
+			dispbottom "PRJ|k|" + .@out$;
+	} else if (.@verb$ == "walk") {
+		.@n = atoi(.@arg$);
+		if (.@n > 0 && .@n < 100000) {
+			PRJ_walk += .@n;
+			if (PRJ_walk >= 1000) callsub S_Done, 908010;
+			if (PRJ_walk >= 10000) callsub S_Done, 908011;
+			if (PRJ_walk >= 100000) callsub S_Done, 908012;
+			dispbottom "PRJ|s|walk=" + PRJ_walk;
+		}
+	} else if (.@verb$ == "card") {
+		explode(.@ids$, .@arg$, ",");
+		.@n = getarraysize(.@ids$);
+		.@out$ = "";
+		for (.@j = 0; .@j < .@n; .@j++) {
+			.@id = atoi(.@ids$[.@j]);
+			if (.@id <= 0 || inarray(PRJ_cards, .@id) >= 0 || getiteminfo(.@id, ITEMINFO_TYPE) != IT_CARD)
+				continue;
+			PRJ_cards[getarraysize(PRJ_cards)] = .@id;
+			.@out$ += (.@out$ == "" ? "" : ",") + .@id;
+		}
+		.@c = getarraysize(PRJ_cards);
+		if (.@c >= 1) callsub S_Done, 907001;
+		if (.@c >= 10) callsub S_Done, 907002;
+		if (.@c >= 50) callsub S_Done, 907003;
+		if (.@c >= 150) callsub S_Done, 907004;
+		if (.@out$ != "")
+			dispbottom "PRJ|c|" + .@out$;
+	} else if (.@verb$ == "item") {
+		// jx: items owned now (the bag, the cart, the storage the client sees): each kept once
+		if ($PRS_journal_items == -1)
+			end;
+		explode(.@ids$, .@arg$, ",");
+		.@n = getarraysize(.@ids$);
+		.@out$ = "";
+		for (.@j = 0; .@j < .@n && .@j < 40; .@j++) {
+			.@id = atoi(.@ids$[.@j]);
+			if (.@id <= 0 || getiteminfo(.@id, ITEMINFO_TYPE) < 0 || inarray(PRJ_items, .@id) >= 0)
+				continue;
+			PRJ_items[getarraysize(PRJ_items)] = .@id;
+			.@out$ += (.@out$ == "" ? "" : ",") + .@id;
+		}
+		if (.@out$ != "")
+			dispbottom "PRJ|i|" + .@out$;
+	} else if (.@verb$ == "drops") {
+		// jx: the rates this server drops at (getmobdrops: after item_rate_*, mob_item_ratio and the min/max)
+		if ($PRS_drop_lookup == -1)
+			end;
+		explode(.@ids$, .@arg$, ",");
+		.@n = getarraysize(.@ids$);
+		for (.@j = 0; .@j < .@n && .@j < 16; .@j++) {
+			.@mob = atoi(.@ids$[.@j]);
+			if (.@mob <= 0 || !getmobdrops(.@mob))
+				continue;
+			.@out$ = "";
+			for (.@k = 0; .@k < $@MobDrop_count; .@k++)
+				.@out$ += (.@out$ == "" ? "" : ",") + $@MobDrop_item[.@k] + ":" + $@MobDrop_rate[.@k];
+			dispbottom "PRJ|d|" + .@mob + "|" + .@out$;
+		}
+		dispbottom "PRJ|dm|" + getbattleflag("item_rate_mvp") + "," + getbattleflag("item_drop_mvp_min") + ","
+			+ getbattleflag("item_drop_mvp_max") + "," + getbattleflag("item_logarithmic_drops");
+	} else if (.@verb$ == "sets") {
+		.@n = atoi(.@arg$);
+		if (.@n > PRJ_sets) {
+			PRJ_sets = .@n;
+			dispbottom "PRJ|s|sets=" + PRJ_sets;
+		}
+		if (PRJ_sets >= 1) callsub S_Done, 907010;
+		if (PRJ_sets >= 5) callsub S_Done, 907011;
+	}
+	end;
+
+// a map entered: kept once; its town's achievement, the map counts'
+S_Map:
+	.@map$ = getarg(0);
+	if (.@map$ == "" || inarray(PRJ_maps$, .@map$) >= 0)
+		return;
+	PRJ_maps$[getarraysize(PRJ_maps$)] = .@map$;
+	// wm (d57l): the client's "New area discovered" and the warper are one: a place entered is a warper place
+	// (warper.txt; its map event unlocks it too, this catches what that missed)
+	if ($@PW_n > 0)
+		callfunc "F_PRW_Unlock", .@map$;
+	.@t = inarray(.towns$, .@map$);
+	if (.@t >= 0) callsub S_Done, 904001 + .@t;
+	.@n = getarraysize(PRJ_maps$);
+	if (.@n >= 10) callsub S_Done, 904100;
+	if (.@n >= 50) callsub S_Done, 904101;
+	if (.@n >= 100) callsub S_Done, 904102;
+	if (.@n >= 200) callsub S_Done, 904103;
+	dispbottom "PRJ|m|" + .@map$;
+	return;
+
+// the purse grew since the last sample: that much earned
+S_Zeny:
+	if (Zeny > PRJ_zlast)
+		PRJ_zeny += Zeny - PRJ_zlast;
+	PRJ_zlast = Zeny;
+	if (PRJ_zeny >= 1000000) callsub S_Done, 905010;
+	if (PRJ_zeny >= 10000000) callsub S_Done, 905011;
+	if (PRJ_zeny >= 100000000) callsub S_Done, 905012;
+	return;
+
+// an achievement completed once
+S_Done:
+	if (!achievementexists(getarg(0)))
+		achievementcomplete(getarg(0));
+	return;
+
+// everything the Journal shows, a few entries a line (a chat line holds about 250 characters)
+S_Sync:
+	freeloop(1);	// jx: an old character's lists (items) can run past rAthena's 2048 jumps
+	if (!PRJ_fw)
+		callsub S_Seed;
+	if ($PRS_journal_items != -1 && !PRJ_iseed)
+		callsub S_ItemSeed;
+	dispbottom "PRJ|s|kills=" + PRJ_kills + ";deaths=" + PRJ_deaths + ";mvps=" + PRJ_mvps + ";min=" + PRJ_min
+		+ ";walk=" + PRJ_walk + ";zeny=" + PRJ_zeny + ";sets=" + PRJ_sets + ";since=" + PRJ_since + ";fw=" + PRJ_fw;
+	.@n = getarraysize(PRJ_km);
+	.@out$ = "";
+	for (.@j = 0; .@j < .@n; .@j++) {
+		.@out$ += (.@out$ == "" ? "" : ",") + PRJ_km[.@j] + ":" + PRJ_kn[.@j];
+		if (getstrlen(.@out$) > 180) {
+			dispbottom "PRJ|k|" + .@out$;
+			.@out$ = "";
+		}
+	}
+	if (.@out$ != "") dispbottom "PRJ|k|" + .@out$;
+	.@n = getarraysize(PRJ_maps$);
+	.@out$ = "";
+	for (.@j = 0; .@j < .@n; .@j++) {
+		.@out$ += (.@out$ == "" ? "" : ",") + PRJ_maps$[.@j];
+		if (getstrlen(.@out$) > 180) {
+			dispbottom "PRJ|m|" + .@out$;
+			.@out$ = "";
+		}
+	}
+	if (.@out$ != "") dispbottom "PRJ|m|" + .@out$;
+	.@n = getarraysize(PRJ_known$);
+	.@out$ = "";
+	for (.@j = 0; .@j < .@n; .@j++) {
+		.@out$ += (.@out$ == "" ? "" : ",") + PRJ_known$[.@j];
+		if (getstrlen(.@out$) > 180) {
+			dispbottom "PRJ|f|" + .@out$;
+			.@out$ = "";
+		}
+	}
+	if (.@out$ != "") dispbottom "PRJ|f|" + .@out$;
+	.@n = getarraysize(PRJ_cards);
+	.@out$ = "";
+	for (.@j = 0; .@j < .@n; .@j++) {
+		.@out$ += (.@out$ == "" ? "" : ",") + PRJ_cards[.@j];
+		if (getstrlen(.@out$) > 180) {
+			dispbottom "PRJ|c|" + .@out$;
+			.@out$ = "";
+		}
+	}
+	if (.@out$ != "") dispbottom "PRJ|c|" + .@out$;
+	if ($PRS_journal_items != -1) {
+		.@n = getarraysize(PRJ_items);
+		.@out$ = "";
+		for (.@j = 0; .@j < .@n; .@j++) {
+			.@out$ += (.@out$ == "" ? "" : ",") + PRJ_items[.@j];
+			if (getstrlen(.@out$) > 180) {
+				dispbottom "PRJ|i|" + .@out$;
+				.@out$ = "";
+			}
+		}
+		if (.@out$ != "") dispbottom "PRJ|i|" + .@out$;
+	}
+	callsub S_Save;
+	freeloop(0);
+	dispbottom "PRJ|e";
+	return;
+
+// jx: the items an old character owns, once: the bag, the cart (cart_inventory) and the account's storage, as saved
+S_ItemSeed:
+	getinventorylist;
+	for (.@j = 0; .@j < @inventorylist_count; .@j++)
+		.@seed[getarraysize(.@seed)] = @inventorylist_id[.@j];
+	.@cid = getcharid(0);
+	.@aid = getcharid(3);
+	.@c = query_sql("SELECT DISTINCT `nameid` FROM `cart_inventory` WHERE `char_id` = " + .@cid, .@cart);
+	for (.@j = 0; .@j < .@c; .@j++)
+		.@seed[getarraysize(.@seed)] = .@cart[.@j];
+	.@s = query_sql("SELECT DISTINCT `nameid` FROM `storage` WHERE `account_id` = " + .@aid, .@stor);
+	for (.@j = 0; .@j < .@s; .@j++)
+		.@seed[getarraysize(.@seed)] = .@stor[.@j];
+	.@n = getarraysize(.@seed);
+	for (.@j = 0; .@j < .@n; .@j++) {
+		.@id = .@seed[.@j];
+		if (.@id > 0 && inarray(PRJ_items, .@id) < 0)
+			PRJ_items[getarraysize(PRJ_items)] = .@id;
+	}
+	PRJ_iseed = 1;
+	debugmes "PlayRO journal: " + strcharinfo(0) + " items seeded: " + getarraysize(PRJ_items) + " (bag "
+		+ @inventorylist_count + ", cart " + .@c + ", storage " + .@s + ")";
+	return;
+
+// fw: the server's part of the known maps (until the client says the seed is done): the save point, the map stood
+// on, every warper destination unlocked (warper.txt's PRW_<map>: set on entering one since d42)
+S_Seed:
+	callsub S_Known, getsavepoint(0);
+	callsub S_Known, strcharinfo(3);
+	for (.@i = 0; .@i < $@PW_n; .@i++)
+		if (getd($@PW_pfx$ + $@PW_map$[.@i]))
+			callsub S_Known, $@PW_map$[.@i];
+	return;
+
+S_Known:
+	.@m$ = getarg(0);
+	if (.@m$ == "" || inarray(PRJ_maps$, .@m$) >= 0 || inarray(PRJ_known$, .@m$) >= 0)
+		return;
+	PRJ_known$[getarraysize(PRJ_known$)] = .@m$;
+	return;
+
+// d56a: the save point (the world map's marker; rAthena sends no packet for it)
+S_Save:
+	dispbottom "PRJ|p|" + getsavepoint(0) + "," + getsavepoint(1) + "," + getsavepoint(2);
+	return;
+}
+
+// sr: registers with server_rules.txt (the client's capability handshake; docs/SERVER-MODS.md's ids)
+-	script	PRS_Mod_journal	-1,{
+	end;
+OnInit:
+	callfunc "F_PRS_Mod", "journal", 1;
+	callfunc "F_PRS_Mod", "achievements", 1;
+	callfunc "F_PRS_Mod", "map-fog", 1;
+	// jx: the Items page and the drop lookup, each with its switch (on; $PRS_<key> -1 = off)
+	callfunc "F_PRS_Mod", "journal-items", 1;
+	callfunc "F_PRS_Mod", "drop-lookup", 1;
+	callfunc "F_PRS_Rule", "journal_items", "Quality of life", "toggle", 1, 0, 1, "", "Journal keeps the items found",
+		"F_PRS_SwitchGet", "F_PRS_SwitchSet";
+	callfunc "F_PRS_Rule", "drop_lookup", "Quality of life", "toggle", 1, 0, 1, "", "Journal shows where items drop",
+		"F_PRS_SwitchGet", "F_PRS_SwitchSet";
+	end;
+}

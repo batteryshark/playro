@@ -1,0 +1,14 @@
+# qh (d57o): hand decisions for ios/scripts/quest-objects.py, by unique name (a trailing * matches a group).
+# hide: hand-checked, hidden off its quest (its row says "hand-checked"); keep: hand-checked, never hidden.
+# Read the script for each before adding a row; say why.
+Suspicious Heap of Earth#*	hide	ein_fild09 (quests_16_2.txt): ends at once unless 14610 or 14611 was ever taken; the Master in Einbroch (rebel_in) gives both; the heaps never start them
+Rubbish heap#EP161C*	hide	prt_prison (quests_16_1.txt): searched only on 5431/5434 (Sector C), ends otherwise; the prisoners give the quests
+Torch#EP161*	hide	prt_prison (quests_16_1.txt): lit only on 5436/5438, ends otherwise
+Thicket#*	hide	verus04 (quests_15_1.txt): searched only on 5317, a line otherwise; the quest comes from the Verus researchers
+Clutter Traces#JQ_SH*	hide	pay_fild08/09 (Doram Spirit Handler job quest, spirit_handler.txt): footprints only on 11773-11778, "a trace of something messy" otherwise
+Unknown Trace#buwaya*	hide	ma_fild02 (quests_malaya.txt): searched only while malaya_buwaya is 7 (the Master of Hunting in ma_in01 sets it with quest 2274); Dog#buwaya on the same map moves it on from 11: watched (prswatchreg)
+Heap of Dry Soil#frozen*	hide	ice_d03_i (illusion dungeon): dug only while illusion_frozen is 1, set by Zeith#frozen01 on the same map (with quest 15110); cine1#frozen resets it: watched (prswatchreg)
+Portal#*	keep	a portal warps (tur_d03_i asks "Go back to Alberta"): a way out, never hidden
+Suspicious Sand Mound#*	keep	rockrdg1: its check counts an item by name (countitem("Juice_Packa...")); the parser can't read it
+Announcement#*	keep	morocc: a town board (ranking by a server variable)
+Meowbell#*	keep	malangdo: its check is an item count first

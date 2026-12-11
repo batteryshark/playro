@@ -1,0 +1,9 @@
+
+// nostalRE (d28, TODO 15d): drops fall to the ground again; the player's Auto-loot setting (on by default) gives
+// the character rAthena's autoloot through the map server (map_compare.cpp nostalre_map_set_autoloot), so with it
+// on items still come straight to the bag, and with it off they lie there, lit by rarity, to be picked up
+item_auto_get: no
+
+// fe (d57): no "Cannot determine SVN/Git version." in a new player's chat at every login (rAthena's version line;
+// the menu's footer names the build)
+display_version: no

@@ -1,0 +1,285 @@
+//===== PlayRO ================================================================
+//= sr (docs/SERVER-RULES-DESIGN.md, steps 2-3): the server's capabilities and
+//= rules, for the client's handshake and (later) its Server Rules page.
+//=
+//= The registry. Every PlayRO script registers itself at OnInit:
+//=   callfunc "F_PRS_Mod", "<mod id>", <version>;        a script mod
+//=   callfunc "F_PRS_ModCpp", "<mod id>", <level>;       a mod that needs PlayRO's
+//=     C++: registered only when the battle flag playro_server (0 on stock
+//=     rAthena) is at least <level>
+//=   callfunc "F_PRS_Rule", "<key>", "<group>", "<kind>", <default>, <min>, <max>,
+//=     "<choices>", "<title>", "<get>", "<set>";          a rule
+//=     <kind> toggle, choice ("2=Full,1=Partial,0=Off"), rate (hundredths: 250 =
+//=     2.5x), percent (hundredths of a percent), number; <get> "flag:<battle flag>",
+//=     "var:<$variable>" or a function F(<key>) returning the value; <set> a
+//=     function F(<key>, <value>{, <no reload>}) that applies and stores it.
+//=   The mod ids are docs/SERVER-MODS.md's. A file that isn't loaded doesn't
+//=   register, so a partial install advertises exactly what it has.
+//=   No OnInit here clears the registry (OnInit order is not the files' order):
+//=   a second registration of an id or key replaces the first.
+//=
+//=   callfunc "F_PRS_Switch", "<key>", "<group>", "<title>", "<npc file>";   (sr step 9) an on/off rule for a
+//=     mod that is NPCs: every NPC (and warp) of that file is enabled or disabled; kept in $PRS_<key> (-1 off,
+//=     unset on). The client counts the mod of the same name (key with - for _) as absent while it is off.
+//=
+//= The handshake. The client whispers to NPC:PRS_Rules (this NPC's exname; a
+//= whisper to "NPC:<exname>" runs its OnWhisperGlobal, the text split on # into
+//= @whispervar0$..9$). On a server without this script the whisper is a normal
+//= one to a player of that name, and the client gets "target not found".
+//=   caps{#page}      (#page: the client has the Server Rules page: @PRS_page = 1, the warper's More tab then
+//=                    leaves out its Server Settings row)
+//=   caps#page#star   (fx3 #star: the client draws favourite stars: @PRS_star = 1, the warper marks its place rows
+//=                    "#fav#" / "#fav*#" with a "#star#" row after each, whose answer toggles the favourite)
+//=                    PRS|h|1|<playro_server>|<gm 0/1>
+//=                    PRS|m|<mod>=<ver>;...         (chunked)
+//=                    PRS|d|<key>|<group>|<kind>|<default>|<min>|<max>|<choices>|<title>   (one per rule)
+//=                    PRS|r|<key>=<value>;...       (chunked)
+//=                    what each F_PRS_CapsLines function adds (the warper: PRS|u|<map>,... unlocked places)
+//=                    PRS|e
+//=   set#<key>#<value>   GM level >= $@PRS_MinGM only: F_PRS_RuleSet; the new
+//=                    value goes to every online character as PRS|r|<key>=<value>;
+//=                    a refusal as PRS|x|<key>|<why> to the asker
+//= The lines are dispbottom (0x02c1); the client takes PRS| lines out of chat.
+//==============================================================================
+
+-	script	PlayRO_Rules::PRS_Rules	-1,{
+	end;
+
+OnInit:
+	// C++ mods and the stock files the fork edits (docs/SERVER-MODS.md): level 20261112 = present when
+	// playro_server came in (sr); a later C++ mod raises playro_server's default and registers with its own date
+	setarray .@cpp$, "mvp-restrip", "mob-numbers", "maxhp-wrap-fix", "overweight-attack", "tk-mission-kills",
+		"tk-mission-quiet", "tk-mission-quiet-pkt", "rk-after", "rk-cap", "hair-styles", "gank-boss", "map-redirect",
+		"era-kafra", "mvp-exp-message", "homun-growth-off", "hp-bar-all", "elemental-atk-fix", "embedded-hooks",
+		"sqlite", "build-paths", "packet-obfuscation-off", "local-only-conf";
+	for (.@i = 0; .@i < getarraysize(.@cpp$); .@i++)
+		callfunc "F_PRS_ModCpp", .@cpp$[.@i], 20261112;
+	callfunc "F_PRS_Mod", "server-rules", 1;
+	// every OnInit first (their order is not the files'), then the switches' NPCs
+	sleep 1500;
+	donpcevent strnpcinfo(3) + "::OnSwitchScan";
+	debugmes "PlayRO rules: playro_server " + getbattleflag("playro_server") + ", " + getarraysize($@PRSM_id$) + " mods, " + getarraysize($@PRSR_key$) + " rules so far";
+	end;
+
+// sr step 9: the switches' NPCs, found once every script is loaded (by their files: strnpcinfo(5)), then each
+// switch applied
+OnSwitchScan:
+	freeloop(1);
+	.@n = getunits(BL_NPC, .@ids);
+	for (.@i = 0; .@i < .@n; .@i++) {
+		.@k = inarray($@PRSS_file$, strnpcinfo(5, .@ids[.@i]));
+		if (.@k < 0)
+			continue;
+		.@v$ = "$@PRSS_n_" + $@PRSS_key$[.@k] + "$";
+		setd .@v$ + "[" + getarraysize(getd(.@v$)) + "]", strnpcinfo(3, .@ids[.@i]);
+	}
+	for (.@k = 0; .@k < getarraysize($@PRSS_key$); .@k++) {
+		callfunc "F_PRS_SwitchApply", $@PRSS_key$[.@k];
+		debugmes "PlayRO rules: switch " + $@PRSS_key$[.@k] + " " + (callfunc("F_PRS_SwitchGet", $@PRSS_key$[.@k]) ? "on" : "off") + ", " + getarraysize(getd("$@PRSS_n_" + $@PRSS_key$[.@k] + "$")) + " NPCs";
+	}
+	freeloop(0);
+	end;
+
+OnWhisperGlobal:
+	.@verb$ = @whispervar0$;
+	if (.@verb$ == "caps") {
+		@PRS_page = (@whispervar1$ == "page");
+		// fx3 (rv3 W7): "#star": the client draws a menu row's favourite star (the warper's "#fav#" / "#star#" rows)
+		@PRS_star = (@whispervar1$ == "star" || @whispervar2$ == "star");
+		callfunc "F_PRS_Caps";
+		end;
+	}
+	if (.@verb$ == "set") {
+		.@key$ = @whispervar1$;
+		if (getgmlevel() < callfunc("F_PRS_MinGM")) {
+			dispbottom "PRS|x|" + .@key$ + "|not allowed";
+			end;
+		}
+		.@why$ = callfunc("F_PRS_RuleSet", .@key$, atoi(@whispervar2$));
+		if (.@why$ != "")
+			dispbottom "PRS|x|" + .@key$ + "|" + .@why$;
+		else
+			debugmes "PlayRO rules: " + .@key$ + " = " + callfunc("F_PRS_RuleGet", .@key$) + " (" + strcharinfo(0) + ", the client)";
+		end;
+	}
+	dispbottom "PRS|x|" + .@verb$ + "|unknown request";
+	end;
+
+// donpcevent "PRS_Rules::OnSay" with .say$ set: the line to every online character not in a script (the one
+// changing it got it already: F_PRS_RuleSay)
+OnSay:
+	.@line$ = .say$;
+	addrid 0, 1;
+	dispbottom .@line$;
+	end;
+}
+
+// F_PRS_MinGM: the GM level that may change the rules (Server Settings' $@PRS_MinGM, 99)
+function	script	F_PRS_MinGM	{
+	return ($@PRS_MinGM ? $@PRS_MinGM : 99);
+}
+
+// F_PRS_Mod("<id>", <version>): a mod this server has
+function	script	F_PRS_Mod	{
+	.@i = inarray($@PRSM_id$, getarg(0));
+	if (.@i < 0)
+		.@i = getarraysize($@PRSM_id$);
+	$@PRSM_id$[.@i] = getarg(0);
+	$@PRSM_v[.@i] = getarg(1, 1);
+	return;
+}
+
+// F_PRS_ModCpp("<id>", <level>): a mod that needs PlayRO's C++, registered when this build has it
+function	script	F_PRS_ModCpp	{
+	if (getbattleflag("playro_server") >= getarg(1))
+		callfunc "F_PRS_Mod", getarg(0), getarg(1);
+	return;
+}
+
+// F_PRS_Rule(key, group, kind, default, min, max, choices, title, get, set): a rule
+function	script	F_PRS_Rule	{
+	.@i = inarray($@PRSR_key$, getarg(0));
+	if (.@i < 0)
+		.@i = getarraysize($@PRSR_key$);
+	$@PRSR_key$[.@i] = getarg(0);
+	$@PRSR_group$[.@i] = getarg(1);
+	$@PRSR_kind$[.@i] = getarg(2);
+	$@PRSR_def[.@i] = getarg(3);
+	$@PRSR_min[.@i] = getarg(4);
+	$@PRSR_max[.@i] = getarg(5);
+	$@PRSR_ch$[.@i] = getarg(6);
+	$@PRSR_title$[.@i] = getarg(7);
+	$@PRSR_get$[.@i] = getarg(8);
+	$@PRSR_set$[.@i] = getarg(9);
+	return;
+}
+
+// F_PRS_CapsLines("<function>"): a function that adds its own lines to the handshake's answer (before PRS|e)
+function	script	F_PRS_CapsLines	{
+	if (inarray($@PRS_capsfn$, getarg(0)) < 0)
+		$@PRS_capsfn$[getarraysize($@PRS_capsfn$)] = getarg(0);
+	return;
+}
+
+// F_PRS_Switch("<key>", "<group>", "<title>", "<npc file>"): an on/off rule over a file's NPCs (default on)
+function	script	F_PRS_Switch	{
+	.@i = inarray($@PRSS_key$, getarg(0));
+	if (.@i < 0)
+		.@i = getarraysize($@PRSS_key$);
+	$@PRSS_key$[.@i] = getarg(0);
+	$@PRSS_file$[.@i] = getarg(3);
+	callfunc "F_PRS_Rule", getarg(0), getarg(1), "toggle", 1, 0, 1, "", getarg(2), "F_PRS_SwitchGet", "F_PRS_SwitchSet";
+	return;
+}
+
+function	script	F_PRS_SwitchGet	{
+	return (getd("$PRS_" + getarg(0)) == -1 ? 0 : 1);
+}
+
+function	script	F_PRS_SwitchSet	{
+	.@var$ = "$PRS_" + getarg(0);
+	setd .@var$, 0;	// DELETE the row (on: the default): the next line INSERTs, written at once
+	if (!getarg(1))
+		setd .@var$, -1;
+	callfunc "F_PRS_SwitchApply", getarg(0);
+	return;
+}
+
+// F_PRS_SwitchApply("<key>"): its NPCs enabled or disabled as the switch says
+function	script	F_PRS_SwitchApply	{
+	.@on = callfunc("F_PRS_SwitchGet", getarg(0));
+	.@v$ = "$@PRSS_n_" + getarg(0) + "$";
+	.@n = getarraysize(getd(.@v$));
+	for (.@i = 0; .@i < .@n; .@i++) {
+		.@name$ = getd(.@v$ + "[" + .@i + "]");
+		if (.@on)
+			enablenpc .@name$;
+		else
+			disablenpc .@name$;
+	}
+	return;
+}
+
+// F_PRS_RuleGet("<key>"): its value now (0 for an unknown key)
+function	script	F_PRS_RuleGet	{
+	.@i = inarray($@PRSR_key$, getarg(0));
+	if (.@i < 0)
+		return 0;
+	.@g$ = $@PRSR_get$[.@i];
+	if (substr(.@g$ + "     ", 0, 4) == "flag:")
+		return getbattleflag(replacestr(.@g$, "flag:", ""));
+	if (substr(.@g$ + "     ", 0, 3) == "var:")
+		return getd(replacestr(.@g$, "var:", ""));
+	return callfunc(.@g$, getarg(0));
+}
+
+// F_PRS_RuleSet("<key>", <value>{, <no reload>}): checks the value, applies it with the rule's own function and
+// tells every online character; "" or why not. The Server Rules page (the whisper) and the NPCs both come here
+function	script	F_PRS_RuleSet	{
+	.@key$ = getarg(0);
+	.@v = getarg(1);
+	.@i = inarray($@PRSR_key$, .@key$);
+	if (.@i < 0)
+		return "unknown rule";
+	if (.@v < $@PRSR_min[.@i] || .@v > $@PRSR_max[.@i])
+		return "out of range";
+	if ($@PRSR_kind$[.@i] == "choice") {
+		explode(.@ch$, $@PRSR_ch$[.@i], ",");
+		.@ok = 0;
+		for (.@j = 0; .@j < getarraysize(.@ch$); .@j++) {
+			explode(.@kv$, .@ch$[.@j], "=");
+			if (atoi(.@kv$[0]) == .@v)
+				.@ok = 1;
+			deletearray .@kv$;
+		}
+		if (!.@ok)
+			return "not a choice";
+	}
+	callfunc $@PRSR_set$[.@i], .@key$, .@v, getarg(2, 0);
+	callfunc "F_PRS_RuleSay", .@key$;
+	return "";
+}
+
+// F_PRS_RuleSay("<key>"): PRS|r|<key>=<value> to every online character (after a change made elsewhere too)
+function	script	F_PRS_RuleSay	{
+	.@line$ = "PRS|r|" + getarg(0) + "=" + callfunc("F_PRS_RuleGet", getarg(0));
+	if (playerattached())
+		dispbottom .@line$;
+	set getvariableofnpc(.say$, "PRS_Rules"), .@line$;
+	donpcevent "PRS_Rules::OnSay";
+	return;
+}
+
+// F_PRS_Caps: the handshake's answer to the attached character
+function	script	F_PRS_Caps	{
+	dispbottom "PRS|h|1|" + getbattleflag("playro_server") + "|" + (getgmlevel() >= callfunc("F_PRS_MinGM") ? 1 : 0);
+	.@out$ = "";
+	.@n = getarraysize($@PRSM_id$);
+	for (.@i = 0; .@i < .@n; .@i++) {
+		.@out$ += (.@out$ == "" ? "" : ";") + $@PRSM_id$[.@i] + "=" + $@PRSM_v[.@i];
+		if (getstrlen(.@out$) > 180) {
+			dispbottom "PRS|m|" + .@out$;
+			.@out$ = "";
+		}
+	}
+	if (.@out$ != "")
+		dispbottom "PRS|m|" + .@out$;
+	.@n = getarraysize($@PRSR_key$);
+	for (.@i = 0; .@i < .@n; .@i++)
+		dispbottom "PRS|d|" + $@PRSR_key$[.@i] + "|" + $@PRSR_group$[.@i] + "|" + $@PRSR_kind$[.@i] + "|" + $@PRSR_def[.@i]
+			+ "|" + $@PRSR_min[.@i] + "|" + $@PRSR_max[.@i] + "|" + $@PRSR_ch$[.@i] + "|" + $@PRSR_title$[.@i];
+	.@out$ = "";
+	for (.@i = 0; .@i < .@n; .@i++) {
+		.@out$ += (.@out$ == "" ? "" : ";") + $@PRSR_key$[.@i] + "=" + callfunc("F_PRS_RuleGet", $@PRSR_key$[.@i]);
+		if (getstrlen(.@out$) > 180) {
+			dispbottom "PRS|r|" + .@out$;
+			.@out$ = "";
+		}
+	}
+	if (.@out$ != "")
+		dispbottom "PRS|r|" + .@out$;
+	for (.@i = 0; .@i < getarraysize($@PRS_capsfn$); .@i++)
+		callfunc $@PRS_capsfn$[.@i];
+	dispbottom "PRS|e";
+	return;
+}

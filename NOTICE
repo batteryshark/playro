@@ -1,0 +1,32 @@
+PlayRO
+
+PlayRO is a single-player Ragnarok Online (Renewal) port: the nostalRE client and the rAthena servers run together
+in one app on iOS, macOS, Windows, Linux (AppImage, Steam Deck) and Android. This repository holds three kinds of
+code under their own licences:
+
+client/
+  The nostalRE client by si-klyde (https://github.com/si-klyde/nostalre), with PlayRO's changes. Apache License,
+  Version 2.0 (client/LICENSE.md). It derives from nostalro-client and rust-ro by Nicolas Meylan, follows Korangar
+  by Lucas Puetz in parts of its model code, vendors winit, and links Lua 5.1.5; client/NOTICE and client/LICENSES/
+  give every attribution and licence text. Its generated tables derived from rAthena are GPL-3.0-or-later, as
+  client/NOTICE says, so binaries that compile them in are GPL-3.0-or-later as a whole.
+
+server/
+  rAthena (https://github.com/rathena/rathena) by the rAthena Development Team, with si-klyde's nostalRE changes
+  (https://github.com/si-klyde/rathena-nostalre) and PlayRO's. GNU General Public License, version 3
+  (server/LICENSE). Its bundled third-party libraries keep their own licences under server/3rdparty/.
+
+Everything else (ios/, mac/, windows/, linux/, android/, deck/, cloud/, docs/ and the top-level files)
+  PlayRO's hosts, build scripts, server data (ios/server-data) and tools. GNU General Public License, version 3 or
+  (at your option) any later version (LICENSE). The apps link the rAthena servers into one program, so every app
+  PlayRO builds is distributed under the GPL as a whole.
+
+Some of PlayRO's NPC scripts in ios/server-data are adapted from rAthena's own scripts (the warper, healer, card
+remover, job master and others; each file's header names its source) and from the rathena.org community release
+"Old Payon 1.0"; they keep their authors' credits.
+
+No game data. Ragnarok Online's client files are the property of Gravity Co., Ltd. and are not in this repository.
+Players supply their own (data/README.md). The English text is built from llchrisll's ROenglishRE translation at
+build time and is not distributed here.
+
+Ragnarok Online is a trademark of Gravity Co., Ltd. PlayRO is not affiliated with or endorsed by Gravity.

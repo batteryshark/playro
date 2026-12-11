@@ -1,0 +1,138 @@
+//===== PlayRO ================================================================
+//= Wing Smith (ws, d57h): forges wings from monster drops and zeny. Ten wings
+//= from early to end game; each a costume garment (drawn on the character,
+//= worn beside a real cloak) with a small bonus from PlayRO's item db import
+//= (ios/server-data/db/import/item_db.yml). The Wings of Light and Darkness
+//= also draw a ground aura (client: garment view 20).
+//= Prontera only, in the row of PlayRO's NPCs (Bulk Buyer Clerk 165,192).
+//= Sprite 4_F_FAIRY (435 in kRO's table and ours).
+//= Cell: ios/scripts/npc-spots.py near 'Bulk Buyer Clerk' (walkable, no NPC on
+//= or next to it, outside warp and touch areas).
+//==============================================================================
+
+prontera,167,192,4	script	Wing Smith#playro	4_F_FAIRY,{
+
+	mes "[Wing Smith]";
+	mes "Wings, forged from what monsters leave behind.";
+	mes "Bring me the materials and the zeny, and I'll make you a pair.";
+	mes "They go in the costume garment slot, so you keep your cloak.";
+	next;
+	while (1) {
+		// the list, with what can be forged now
+		.@menu$ = "";
+		for (.@i = 0; .@i < .count; .@i++) {
+			// short enough for a menu row: "ready" or "owned" in place of the tier
+			if (callsub(S_Ready, .@i))
+				.@l$ = .name$[.@i] + " - ready";
+			else if (countitem(.id[.@i]))
+				.@l$ = .name$[.@i] + " - owned";
+			else
+				.@l$ = .name$[.@i] + " - " + .tier$[.@i];
+			.@menu$ = .@menu$ + .@l$ + ":";
+		}
+		.@w = select(.@menu$ + "Cancel") - 1;
+		if (.@w >= .count)
+			close;
+
+		// the wing: what it gives and what it takes
+		mes "[Wing Smith]";
+		mes "^0055FF" + .name$[.@w] + "^000000 (" + .tier$[.@w] + ")";
+		explode(.@b$, .bonus$[.@w], "|");
+		for (.@j = 0; .@j < getarraysize(.@b$); .@j++)
+			mes "  " + .@b$[.@j];
+		mes "Materials";
+		explode(.@m$, .mats$[.@w], ",");
+		for (.@j = 0; .@j < getarraysize(.@m$); .@j += 2) {
+			.@id = atoi(.@m$[.@j]);
+			.@need = atoi(.@m$[.@j + 1]);
+			.@have = countitem(.@id);
+			// jx: the name an item link (the client's item sheet: its description, "Where it drops")
+			mes "  " + (.@have >= .@need ? "^008800" : "^CC0000") + "<ITEM>" + getitemname(.@id) + "<INFO>" + .@id
+				+ "</INFO></ITEM> " + .@have + "/" + .@need + "^000000";
+		}
+		mes "  " + (Zeny >= .zeny[.@w] ? "^008800" : "^CC0000") + callfunc("F_InsertComma", .zeny[.@w]) + " z^000000";
+		next;
+		if (!callsub(S_Ready, .@w)) {
+			if (select("Back:Cancel") == 2)
+				close;
+			continue;
+		}
+		.@c = select("Forge:Back:Cancel");
+		if (.@c == 3)
+			close;
+		if (.@c == 2)
+			continue;
+
+		// forge (counted again: nothing taken unless all of it is there)
+		mes "[Wing Smith]";
+		if (!callsub(S_Ready, .@w)) {
+			mes "Something's missing. Count again and come back.";
+			close;
+		}
+		if (!checkweight(.id[.@w], 1)) {
+			mes "You can't carry them. Make some room first.";
+			close;
+		}
+		for (.@j = 0; .@j < getarraysize(.@m$); .@j += 2)
+			delitem atoi(.@m$[.@j]), atoi(.@m$[.@j + 1]);
+		Zeny -= .zeny[.@w];
+		getitem .id[.@w], 1;
+		specialeffect2 EF_REFINEOK;
+		mes "Done. ^0055FF" + .name$[.@w] + "^000000, yours.";
+		mes "Wear them from your bag; they sit in the costume garment slot.";
+		close;
+	}
+	end;
+
+// S_Ready(i): every material and the zeny are in hand
+S_Ready:
+	explode(.@r$, .mats$[getarg(0)], ",");
+	for (.@k = 0; .@k < getarraysize(.@r$); .@k += 2)
+		if (countitem(atoi(.@r$[.@k])) < atoi(.@r$[.@k + 1]))
+			return 0;
+	return Zeny >= .zeny[getarg(0)];
+
+OnInit:
+	// id, name, tier, bonus lines (|), materials (id,count,...), zeny; the bonuses are item_db.yml's
+	setarray .id[0], 20511, 20500, 20502, 20579, 20578, 20509, 20530, 20516, 20571, 20587;
+	setarray .name$[0],
+		"Blue Wings of Fairy", "Archangel Wing", "Little Devil Wings", "Raphael's Wings", "Raguel's Wings",
+		"Wings of Uriel", "Wings of Gabriel", "Wings of Michael", "Valkyrie Wings", "Wings of Light and Darkness";
+	setarray .tier$[0],
+		"early", "early", "mid", "mid", "late",
+		"late", "late", "late", "end game", "end game";
+	setarray .bonus$[0],
+		"AGI +1, DEX +1|FLEE +5",
+		"VIT +1, INT +1|Max HP +200, Max SP +30",
+		"STR +1, LUK +2|CRIT +5",
+		"VIT +2, Max HP +5%|Heal power +10%|HP recovery +20%",
+		"AGI +2, DEX +2|ASPD +3%|Ranged damage +5%",
+		"STR +1, INT +1|Fire magic +10%, Fire resistance +10%|Casts Fire Bolt Lv 3 now and then when attacking",
+		"INT +3, MATK +15|Heal power +5%|Variable cast time -5%",
+		"STR +3, ATK +15|Damage to Demons and Undead +5%",
+		"All stats +2|ATK +10, MATK +10|Max HP +5%",
+		"All stats +3|ATK +20, MATK +20|Max HP +5%, Max SP +5%|A glowing aura at your feet";
+	setarray .mats$[0],
+		"914,50,916,30",                 // Fluff (Fabre), Feather of Birds (Picky)
+		"916,50,993,3",                  // Feather of Birds, Green Live (Mandragora)
+		"1039,10,1038,10",               // Little Evil Wing, Little Evil Horn (Deviruchi, Deviling)
+		"7063,20,7101,10,993,5",         // Soft Feather (Cendrawasih), Peco Peco Feather (Grand Peco), Green Live
+		"7064,15,7063,15,996,5",         // Wing of Dragonfly (Dragon Tail), Soft Feather, Rough Wind (Wind Ghost)
+		"7097,20,994,3",                 // Burning Heart (Kaho, Magmaring), Flame Heart
+		"1061,20,7063,20,995,3",         // Witched Starsand (Kublin, Bathory), Soft Feather, Mystic Frozen
+		"7340,10,999,20,984,5",          // Will of the Darkness (Gremlin), Steel, Oridecon
+		"7510,3,7063,30,7024,1",         // Valhalla's Flower (Randgris), Soft Feather, Bloody Edge (Randgris)
+		"923,5,7798,20,1009,5";          // Evil Horn (Baphomet), Fragment of Darkness (Morroc's forms), Hand of God (Osiris)
+	setarray .zeny[0], 5000, 10000, 30000, 60000, 90000, 100000, 150000, 200000, 500000, 1000000;
+	.count = getarraysize(.id);
+	end;
+}
+
+// sr: registers with server_rules.txt (the client's capability handshake; docs/SERVER-MODS.md's ids)
+-	script	PRS_Mod_wings	-1,{
+	end;
+OnInit:
+	callfunc "F_PRS_Mod", "wing-smith", 1;
+	callfunc "F_PRS_Switch", "wing_smith", "Quality of life", "Wing Smith", "npc/custom/playro/wing_smith.txt";
+	end;
+}

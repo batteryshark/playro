@@ -1,0 +1,29 @@
+//===== PlayRO ================================================================
+//= Warps kRO's minimaps paint that rAthena leaves out (mw, d57). playtest: "Geffen
+//= dungeon B3 has a red dot to go down, but I can't get to B4 because the warp
+//= portal isn't there." ios/scripts/minimap-warps.py compares every map's
+//= painted exit dots with the warps the server loads; these are the dots whose
+//= warp rAthena still has, commented out, between two maps it loads and that
+//= stand on their own (no quest, no instance):
+//=  - Geffen Dungeon B3 -> B4 (gef_dun02 -> gef_dun03): npc/warps/dungeons/
+//=    gef_dun.txt, removed long ago as "gef_dun03 is just an event map"; it has
+//=    its monsters (npc/re/mobs/dungeons/gef_dun.txt) and its way back
+//=    (gefd03-1) is loaded.
+//=  - Umbala Dungeon 2 (Yggdrasil's roots) -> Yggdrasil Tree (um_dun02 ->
+//=    yggdrasil01): npc/re/warps/cities/yggdrasil.txt, commented out by
+//=    Renewal's move of the entrance to Umbala town; one way, as pre-renewal.
+//= Rule restored_warps (on): off, these NPCs are disabled, and the client covers
+//= their dots on the minimap and leaves them out of its routes.
+//==============================================================================
+
+gef_dun02,215,67,0	warp	gefd03#prs	2,1,gef_dun03,203,200
+um_dun02,125,163,0	warp	nwarp1#prs	1,1,yggdrasil01,40,63
+
+// sr: registers with server_rules.txt (the client's capability handshake; docs/SERVER-MODS.md's ids)
+-	script	PRS_Mod_restwarp	-1,{
+	end;
+OnInit:
+	callfunc "F_PRS_Mod", "restored-warps", 1;
+	callfunc "F_PRS_Switch", "restored_warps", "World", "Warps the minimaps show that rAthena left out (Geffen Dungeon B4...)", "npc/custom/playro/restored_warps.txt";
+	end;
+}

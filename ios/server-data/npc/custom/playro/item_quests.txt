@@ -1,0 +1,53 @@
+//===== PlayRO (TODO 29): old-style item quests in the quest log ==========
+//= Stock item quests (bring N items, get a headgear) never call setquest. Our copies of their files
+//= (npc/custom/playro/item_quests/*.txt, made by ios/scripts/item-quests.py; the stock files are dropped with
+//= delnpc) call F_PRQ_Want in each recipe's item check: the quest (ids 89000.., db/import/quest_db.yml) is set the
+//= first time, and completed when the dialog that gave its reward ends (the reward count went up). The client
+//= counts the items to bring from the bag (its item_quests.txt table).
+//============================================================
+
+// F_PRQ_Want(quest id, reward item id): always 1 (it sits in front of the NPC's own condition)
+function	script	F_PRQ_Want	{
+	.@q = getarg(0);
+	.@s = checkquest(.@q);
+	if (.@s == 2)
+		return 1;
+	if (.@s == -1)
+		setquest .@q;
+	for (.@i = 0; .@i < getarraysize(@prq_q); .@i++)
+		if (@prq_q[.@i] == .@q)
+			return 1;
+	.@n = getarraysize(@prq_q);
+	@prq_q[.@n] = .@q;
+	@prq_r[.@n] = getarg(1);
+	@prq_had[.@n] = countitem(getarg(1));
+	// a player event waits in rAthena's queue while the dialog runs: it comes once the dialog ends
+	if (.@n == 0)
+		addtimer 1, "PlayRO_ItemQuests::OnDialogEnd";
+	return 1;
+}
+
+-	script	PlayRO_ItemQuests	-1,{
+	end;
+
+OnDialogEnd:
+	for (.@i = 0; .@i < getarraysize(@prq_q); .@i++) {
+		.@q = @prq_q[.@i];
+		if (countitem(@prq_r[.@i]) > @prq_had[.@i] && (checkquest(.@q) == 0 || checkquest(.@q) == 1)) {
+			completequest .@q;
+			debugmes "item quest " + .@q + " completed by " + strcharinfo(0);
+		}
+	}
+	deletearray @prq_q;
+	deletearray @prq_r;
+	deletearray @prq_had;
+	end;
+}
+
+// sr: registers with server_rules.txt (the client's capability handshake; docs/SERVER-MODS.md's ids)
+-	script	PRS_Mod_itemq	-1,{
+	end;
+OnInit:
+	callfunc "F_PRS_Mod", "item-quests", 1;
+	end;
+}

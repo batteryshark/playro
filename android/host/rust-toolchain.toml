@@ -1,0 +1,4 @@
+# the toolchain client pins (its rust-toolchain.toml), Android arm64
+[toolchain]
+channel = "1.97.1"
+targets = ["aarch64-linux-android"]

@@ -1,0 +1,117 @@
+//===== PlayRO ================================================================
+//= The d50 era towns (the Keeper of Ages, era_keeper.txt): Classic Izlude
+//= (izlude_old), Classic Alberta (alberta_old), the Christmas towns (prt_xmas,
+//= prt_chxmas, gef_xmas, alb_xmas, alde_xmas). Maps: the official iRO December
+//= 2008 client (data.grf: izlude, alberta) and its Christmas patch GRF
+//= (prontera, prt_church, geffen, alberta, aldebaran in snow), shipped in
+//= data/era-maps under these names; every texture, model and sound
+//= they use is in our data.grf.
+//= Here: what the generated NPC file (era_towns_npcs.txt: today's NPCs as
+//= duplicates, today's warps on the same-frame towns, mapflags) does not
+//= give: old Izlude's own warps (rAthena's Jan 2009 npc/warps/cities/
+//= izlude.txt, every cell checked open on the old map), the snow, and the
+//= time-rift pairs (the era's side always; today's side enabled by the
+//= registry only while that era is the town's).
+//==============================================================================
+
+// Classic Izlude's warps (2009 cells; its doors lead into today's izlude_in, whose exits the registry's anchors
+// bring back to these doors). Not on the old map: the novice academy, the arena door (today's Izlude only)
+izlude_old,109,151,0	warp	era_izo01	3,3,izlude_in,65,87
+izlude_old,148,148,0	warp	era_izo02	2,2,izlude_in,116,49
+izlude_old,216,129,0	warp	era_izo03	3,2,izlude_in,151,127
+izlude_old,30,78,0	warp	era_izo04	3,3,prt_fild08,367,212
+izlude_old,52,140,0	warp	era_izo05	2,2,izlude_in,74,161
+// the airship dock's ramp
+izlude_old,149,39,0	warp	era_izo06	1,1,izlude_old,180,56
+izlude_old,176,56,0	warp	era_izo07	1,1,izlude_old,145,39
+
+// Snow on the Christmas towns (the client draws the server's weather)
+prt_xmas	mapflag	snow
+gef_xmas	mapflag	snow
+alb_xmas	mapflag	snow
+alde_xmas	mapflag	snow
+
+// Time rifts -------------------------------------------------------------------------------------------------------
+// F_ERA_RiftOld("<name>", "<what lies across>", "<today's town>", <x>, <y>): the era's side, to today's town
+function	script	F_ERA_RiftOld	{
+	mes "[" + getarg(0) + "]";
+	mes getarg(1);
+	next;
+	if (select("Send me across:Not now") == 2) {
+		mes "[" + getarg(0) + "]";
+		mes "As you wish.";
+		close;
+	}
+	close2;
+	specialeffect2 EF_TELEPORTATION;
+	@playro_cross = 1;	// past the map redirect, once (pc_setpos)
+	warp getarg(2), getarg(3), getarg(4);
+	end;
+}
+
+// F_ERA_RiftToday("<name>", "<line>", "<today's town>", <x>, <y>): today's side, back (the redirect takes the warp
+// to whatever stands in for the town)
+function	script	F_ERA_RiftToday	{
+	mes "[" + getarg(0) + "]";
+	mes getarg(1);
+	next;
+	if (select("Send me back:Not yet") == 2) {
+		mes "[" + getarg(0) + "]";
+		mes "Take your time. Any road out of here leads back there anyway.";
+		close;
+	}
+	close2;
+	specialeffect2 EF_TELEPORTATION;
+	warp getarg(2), getarg(3), getarg(4);
+	end;
+}
+
+izlude_old,124,114,4	script	Mysterious Man#era_izl_old	4_M_SAGE_C,{
+	callfunc "F_ERA_RiftOld", "Mysterious Man", "This is the Izlude of years gone by. Behind a thin fold of time lies today's Izlude, with its academy, its arena and its new harbour. I can send you across; leave it by any road and you will be back in this one.", "izlude", 128, 142;
+}
+izlude,130,145,4	script	Mysterious Man#era_izl_today	4_M_SAGE_C,{
+	callfunc "F_ERA_RiftToday", "Mysterious Man", "You came through the fold of time. Shall I send you back to the old Izlude?", "izlude", 128, 142;
+}
+
+alberta_old,31,233,4	script	Mysterious Man#era_alb_old	4_M_SAGE_C,{
+	callfunc "F_ERA_RiftOld", "Mysterious Man", "This is the Alberta of years gone by, before its north-east quarter was built. I can send you across to today's Alberta; leave it by any road and you will be back in this one.", "alberta", 33, 233;
+}
+alberta,31,233,4	script	Mysterious Man#era_alb_today	4_M_SAGE_C,{
+	callfunc "F_ERA_RiftToday", "Mysterious Man", "You came through the fold of time. Shall I send you back?", "alberta", 33, 233;
+}
+
+// Christmas: a Snowman in each snowy town; today's side while the Christmas towns are on
+prt_xmas,144,184,4	script	Snowman#era_prt_xmas	4_M_SNOWMAN,{
+	callfunc "F_ERA_RiftOld", "Snowman", "Merry Christmas! Tired of the snow? I can send you to Prontera as it is the rest of the year. Leave it by any road and the snow will find you again.", "prontera", 155, 177;
+}
+prontera,156,178,4	script	Snowman#era_prt_today	4_M_SNOWMAN,{
+	callfunc "F_ERA_RiftToday", "Snowman", "Brr, no snow here! Back to the Christmas town?", "prontera", 144, 182;
+}
+gef_xmas,116,66,4	script	Snowman#era_gef_xmas	4_M_SNOWMAN,{
+	callfunc "F_ERA_RiftOld", "Snowman", "Merry Christmas! I can send you to Geffen without the snow. Leave it by any road and the snow will find you again.", "geffen", 122, 66;
+}
+geffen,122,66,4	script	Snowman#era_gef_today	4_M_SNOWMAN,{
+	callfunc "F_ERA_RiftToday", "Snowman", "Brr, no snow here! Back to the Christmas town?", "geffen", 116, 67;
+}
+alb_xmas,30,233,4	script	Snowman#era_alb_xmas	4_M_SNOWMAN,{
+	callfunc "F_ERA_RiftOld", "Snowman", "Merry Christmas! I can send you to today's Alberta, without the snow. Leave it by any road and the snow will find you again.", "alberta", 33, 233;
+}
+alberta,30,233,4	script	Snowman#era_alb_today	4_M_SNOWMAN,{
+	callfunc "F_ERA_RiftToday", "Snowman", "Brr, no snow here! Back to the Christmas town?", "alberta", 31, 234;
+}
+alde_xmas,137,131,4	script	Snowman#era_alde_xmas	4_M_SNOWMAN,{
+	callfunc "F_ERA_RiftOld", "Snowman", "Merry Christmas! I can send you to Al De Baran without the snow. Leave it by any road and the snow will find you again.", "aldebaran", 143, 131;
+}
+aldebaran,143,131,4	script	Snowman#era_alde_today	4_M_SNOWMAN,{
+	callfunc "F_ERA_RiftToday", "Snowman", "Brr, no snow here! Back to the Christmas town?", "aldebaran", 137, 132;
+}
+
+// sr: registers with server_rules.txt (the client's capability handshake; docs/SERVER-MODS.md's ids)
+-	script	PRS_Mod_eratowns	-1,{
+	end;
+OnInit:
+	callfunc "F_PRS_ModCpp", "era-izlude", 20261112;
+	callfunc "F_PRS_ModCpp", "era-alberta", 20261112;
+	callfunc "F_PRS_ModCpp", "era-xmas", 20261112;
+	end;
+}

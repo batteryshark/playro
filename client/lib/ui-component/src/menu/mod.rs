@@ -1,0 +1,1585 @@
+//! The frameless menu (`docs/nostalre-menu.md`): the HUD layout's full-screen menu, as old Final Fantasy
+//! games have one. Text straight on the darkened world, the commands down the right, each screen in the same
+//! frame. Escape opens it once nothing else wants the key; the game goes on underneath.
+mod bar_picker;
+mod companions;
+mod controls;
+mod equipment;
+mod frame;
+mod glass_menu;
+mod home;
+mod item_detail;
+mod items;
+mod settings;
+mod skills;
+mod status;
+
+use crate::hud::Place;
+use crate::{BuildCtx, InGameWindow, Window};
+use bar_picker::BarPicker;
+pub(crate) use frame::HANDHELD;
+pub(crate) use frame::sheet_side;
+pub(crate) use frame::narrow_screen;
+use frame::Keys;
+use nostalre_game::event::GameEvent;
+use nostalre_game::keybinding::{HotkeyAction, KeyBindings, KeyChord};
+use nostalre_ui::frame::{UiFrame, WidgetId, WindowOrder};
+use nostalre_ui::rect::Rect;
+pub use settings::{CloudValues, SettingsValues, TRACKER_LABELS, set_cloud_available, set_cloud_status, set_high_refresh_available, set_keyboard_seen, set_online, set_pad_connected, set_save_data_available};
+
+pub const MENU_WINDOW_ID: WidgetId = WidgetId(6300);
+const MENU_BG_ID: WidgetId = WidgetId(6301);
+const CRUMB_ID: WidgetId = WidgetId(6302);
+/// The skill-bar picker and the drop question, a window over the screen so the screen under it takes no taps
+const MODAL_ID: WidgetId = WidgetId(6303);
+/// The commands, 6310 to 6329
+const CMD_BASE_ID: u32 = 6310;
+/// The footer's hints, 6330 to 6339
+const HINT_BASE_ID: u32 = 6330;
+/// A screen's tabs, 6340 to 6349
+const TAB_BASE_ID: u32 = 6340;
+/// The status rows' raise buttons, 6350 to 6369
+const ACTION_BASE_ID: u32 = 6350;
+/// fx2 (rv2 F1, F20): the staged points' controls: the stat rows' − (6380 to 6391), Character's Reset and Confirm,
+/// the Skills pane's Reset and Confirm (6394 to 6397; 6393 is the menu's ✕, frame.rs `glass_close`)
+const STAGE_BASE_ID: u32 = 6380;
+const STAGE_RESET_ID: u32 = 6394;
+const STAGE_CONFIRM_ID: u32 = 6395;
+const SKILL_STAGE_RESET_ID: u32 = 6396;
+const SKILL_STAGE_CONFIRM_ID: u32 = 6397;
+/// d19 (controller mode): the screens' tabs across the glass menu's header, 6990 to 6997 (ta: eight)
+const PAD_TAB_BASE_ID: u32 = 6990;
+/// An item's card slots, 6370 to 6379
+const CARD_BASE_ID: u32 = 6370;
+/// A screen's list rows, 6400 to 6699
+const ROW_BASE_ID: u32 = 6400;
+/// Settings' page list (6500 to 6519), its "Reset page" row, its Keys page's rows (6550 to 6599): in the rows'
+/// range, past the longest options page
+const SETTINGS_PAGE_BASE_ID: u32 = 6500;
+const SETTINGS_RESET_ID: WidgetId = WidgetId(6520);
+const SETTINGS_KEY_BASE_ID: u32 = 6550;
+/// d45: the Companions page's buttons, 6640 to 6679
+const COMPANION_BUTTON_BASE_ID: u32 = 6640;
+/// d45/d46: the skill pane's use-level - and + and Warp Portal's memo
+const USE_LV_DOWN_ID: u32 = 6680;
+const USE_LV_UP_ID: u32 = 6681;
+const MEMO_ID: u32 = 6682;
+/// The skill tree's nodes, 6700 to 6949
+const NODE_BASE_ID: u32 = 6700;
+const NODE_IDS: u32 = 250;
+/// The skill-bar picker's slots, 6950 to 6999
+const SLOT_BASE_ID: u32 = 6950;
+/// iOS (the glass menu, 6600 to 6699): a question's answers, the drop question's steps (−10 −1 +1 +10), the
+/// scroll arrows of the item grid, a description, the equipment's bag, the skill tree, the settings' rows
+const YES_ID: WidgetId = WidgetId(6602);
+const NO_ID: WidgetId = WidgetId(6603);
+/// fy2 (rv4 W3): the leave question's Keep editing (touch)
+const KEEP_EDITING_ID: WidgetId = WidgetId(6686);
+const DROP_STEP_BASE_ID: u32 = 6604;
+const ITEMS_SCROLL: (WidgetId, WidgetId) = (WidgetId(6610), WidgetId(6611));
+const DESC_SCROLL: (WidgetId, WidgetId) = (WidgetId(6612), WidgetId(6613));
+const BAG_SCROLL: (WidgetId, WidgetId) = (WidgetId(6614), WidgetId(6615));
+const TREE_SCROLL: (WidgetId, WidgetId) = (WidgetId(6616), WidgetId(6617));
+const SKILL_DESC_SCROLL: (WidgetId, WidgetId) = (WidgetId(6618), WidgetId(6619));
+const SETTINGS_SCROLL: (WidgetId, WidgetId) = (WidgetId(6620), WidgetId(6621));
+const SETTINGS_FIELD_ID: WidgetId = WidgetId(6622);
+/// d26: the item pane's Compare pill (touch)
+const COMPARE_ID: WidgetId = WidgetId(6624);
+/// d28: the item pane's Junk pill and Items' Sort pill (touch)
+const JUNK_ID: WidgetId = WidgetId(6625);
+const SORT_ID: WidgetId = WidgetId(6626);
+/// s111: the item pane's picture (a card's: tap to see it whole)
+const ART_ID: WidgetId = WidgetId(6627);
+/// mH-1: the item pane's Favourite pill (touch); Items' slot chips 6630 to 6639
+const FAV_ID: WidgetId = WidgetId(6628);
+/// sv: the item pane's stash-mark pill (touch): rules, always, never, restock
+const STASH_MARK_ID: WidgetId = WidgetId(6623);
+/// jx: the item pane's Drops pill (touch): the Journal's drop lookup
+const DROPS_ID: WidgetId = WidgetId(6629);
+const CHIP_BASE_ID: u32 = 6630;
+/// ig: Items' Grid / List pill (touch)
+/// nm: was 6629, jx's Drops button's id too: a tap on List with equipment picked opened its drops in the Journal
+const VIEW_ID: WidgetId = WidgetId(6685);
+/// ig: Items' grid cells at most (ROW_BASE_ID's range)
+const MAX_CELLS: usize = 90;
+/// mH-3: Equipment › Sets: the name field and the Rename pill
+const SET_NAME_ID: WidgetId = WidgetId(6683);
+const SET_RENAME_ID: WidgetId = WidgetId(6684);
+/// pk: Items' Porter pill (touch; with the Tool Dealer Bell and the server's porter on)
+const PORTER_ID: WidgetId = WidgetId(6687);
+/// mh: the header's scrolling tab row's arrowheads (touch: ‹ 6688, › 6689)
+const TAB_CHEVRON_ID: u32 = 6688;
+/// fx2 (rv2 F46): Items' Sort menu, a row per order, 6690 to 6694
+const SORT_OPTION_BASE_ID: u32 = 6690;
+
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Command {
+    Items,
+    Equipment,
+    Skills,
+    Status,
+    Quests,
+    /// mF: the Journal (achievements, bestiary, card album, stats)
+    Journal,
+    Companions,
+    /// d45: the Merchant's cart (its window; Items and Storage move things into it)
+    Cart,
+    Party,
+    Guild,
+    Friends,
+    /// mC: the mailbox (RODEX)
+    Mail,
+    /// d56a: a chat room of your own (the create sheet; on the phone only /chat opened it)
+    ChatRoom,
+    /// pk: the Kafra storage by the Kafra Storage Bell (only with the bell and the server's portable-storage on)
+    Storage,
+    /// pk: the porter sells the bag's junk (only with the Tool Dealer Bell and the server's porter on)
+    Porter,
+    WorldMap,
+    Settings,
+    /// sr: the server's gameplay rules (its own sheet; not on a stock server)
+    ServerRules,
+    CharacterSelect,
+    ExitGame,
+    /// d40: back to the game (the menu's landing: Start, then A)
+    Resume,
+    /// bw: the memorial dungeon's card (only while there is one; a controller's way to its Destroy)
+    Dungeon,
+    /// kb: the bank by the Kafra Storage Bell (only with the bell and the server's kafra-bank on)
+    Bank,
+}
+
+/// The commands, the system ones after the gap
+const COMMANDS: [Command; 23] = [
+    Command::Items,
+    Command::Equipment,
+    Command::Skills,
+    Command::Status,
+    Command::Quests,
+    Command::Journal,
+    Command::Companions,
+    Command::Cart,
+    Command::Party,
+    Command::Guild,
+    Command::Friends,
+    Command::Mail,
+    Command::ChatRoom,
+    Command::WorldMap,
+    Command::Settings,
+    Command::ServerRules,
+    Command::CharacterSelect,
+    Command::ExitGame,
+    Command::Resume,
+    // pk: last, so the other commands keep their widget ids (sim scripts tap 6310 + index)
+    Command::Storage,
+    Command::Porter,
+    // bw: last, as pk's
+    Command::Dungeon,
+    Command::Bank,
+];
+/// art (rv4 C2): every kRO menu button the commands name (each has a painted medallion, `painted::for_menu_icon`)
+pub fn command_icons() -> Vec<&'static str> {
+    COMMANDS.iter().filter_map(|c| c.icon()).collect()
+}
+
+/// art (rv4 C2): a command's icon on a home tile or a tab in `r`: the painted medallion when the painted art loaded,
+/// else kRO's menu art (crisp) in the navy disc ([`crate::glass::icon_disc`])
+pub(super) fn command_icon(ui: &mut UiFrame, r: Rect, path: &str, textures: &mut frame::Textures) {
+    if crate::painted::loaded()
+        && let Some(p) = crate::painted::for_menu_icon(path)
+    {
+        crate::glass::painted_icon(ui, r, p, false);
+        return;
+    }
+    let crisp = format!("{}{path}", nostalre_resources::ui::CRISP_ICON_PREFIX);
+    textures.want(&crisp);
+    crate::glass::icon_disc(ui, r, Some(nostalre_ui::draw::TextureRef::Named(crisp.into())), false);
+}
+
+/// d40: the menu's landing (the glass menu's first tiles, focused on Resume as it opens): leaving, one or two presses
+/// away (playtest: getting back to character select or quitting took too long)
+pub(super) const QUICK: [Command; 3] = [Command::Resume, Command::CharacterSelect, Command::ExitGame];
+const FIRST_SYSTEM: usize = 14;
+
+impl Command {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Items => "Items",
+            Self::Equipment => "Gear",
+            Self::Skills => "Skills",
+            // ux (X5): one name for the screen everywhere (the rail, the tabs, the title)
+            Self::Status => "Character",
+            Self::Quests => "Quests",
+            Self::Journal => "Journal",
+            Self::Companions => "Companions",
+            Self::Cart => "Cart",
+            Self::Party => "Party",
+            Self::Guild => "Guild",
+            Self::Friends => "Friends",
+            Self::Mail => "Mail",
+            Self::ChatRoom => "Chat room",
+            Self::Storage => "Storage",
+            Self::Porter => "Porter",
+            Self::WorldMap => "Map",
+            Self::Settings => "Settings",
+            Self::ServerRules => "Game rules",
+            // ux (X6): one spelling: "Character select", "Quit game"
+            Self::CharacterSelect => "Character select",
+            Self::ExitGame => "Quit game",
+            Self::Resume => "Resume",
+            Self::Dungeon => "Memorial dungeon",
+            Self::Bank => "Bank",
+        }
+    }
+
+    /// ux: the home's icon tile's short name (under its icon)
+    pub(super) fn short(self) -> &'static str {
+        match self {
+            Self::WorldMap => "Map",
+            Self::ChatRoom => "Chat",
+            Self::ServerRules => "Game rules",
+            Self::Dungeon => "Dungeon",
+            other => other.label(),
+        }
+    }
+
+    /// ux: the home's icon tile: kRO's own menu button art (data/texture/유저인터페이스/menu_icon)
+    pub(super) fn icon(self) -> Option<&'static str> {
+        Some(match self {
+            Self::Items => "data/texture/유저인터페이스/menu_icon/bt_item.bmp",
+            Self::Equipment => "data/texture/유저인터페이스/menu_icon/bt_equip.bmp",
+            Self::Skills => "data/texture/유저인터페이스/menu_icon/bt_skill.bmp",
+            Self::Status => "data/texture/유저인터페이스/menu_icon/bt_status.bmp",
+            Self::Quests => "data/texture/유저인터페이스/menu_icon/bt_quest.bmp",
+            Self::Journal => "data/texture/유저인터페이스/menu_icon/bt_achievement.bmp",
+            Self::Companions => "data/texture/유저인터페이스/menu_icon/bt_battle.bmp",
+            Self::Cart => "data/texture/유저인터페이스/menu_icon/bt_shop.bmp",
+            Self::Party => "data/texture/유저인터페이스/menu_icon/bt_party.bmp",
+            Self::Guild => "data/texture/유저인터페이스/menu_icon/bt_guild.bmp",
+            Self::Friends => "data/texture/유저인터페이스/menu_icon/bt_booking.bmp",
+            Self::Mail => "data/texture/유저인터페이스/menu_icon/bt_mail.bmp",
+            Self::ChatRoom => "data/texture/유저인터페이스/menu_icon/bt_keyboard.bmp",
+            Self::Storage => "data/texture/유저인터페이스/menu_icon/bt_bank.bmp",
+            Self::Porter => "data/texture/유저인터페이스/menu_icon/bt_navigation.bmp",
+            Self::WorldMap => "data/texture/유저인터페이스/menu_icon/bt_map.bmp",
+            Self::Settings => "data/texture/유저인터페이스/menu_icon/bt_option.bmp",
+            Self::ServerRules => "data/texture/유저인터페이스/menu_icon/bt_tip.bmp",
+            Self::Dungeon => "data/texture/유저인터페이스/menu_icon/bt_adventureguide.bmp",
+            Self::Bank => "data/texture/유저인터페이스/menu_icon/bt_probability.bmp",
+            Self::CharacterSelect | Self::ExitGame | Self::Resume => return None,
+        })
+    }
+
+    /// The desktop list's footer line for the command
+    fn help(self) -> &'static str {
+        match self {
+            Self::Items => "Your bag.",
+            Self::Equipment => "What you wear.",
+            Self::Skills => "Your skill tree.",
+            Self::Status => "Stats and stat points.",
+            Self::Quests => "Your quests.",
+            Self::Journal => "Achievements, bestiary, cards, stats.",
+            Self::Companions => "Pet, homunculus, mercenary, mount.",
+            Self::Cart => "Your pushcart.",
+            Self::Party => "Your party.",
+            Self::Guild => "Your guild.",
+            Self::Friends => "Friends and whispers.",
+            Self::Mail => "Letters, zeny and items.",
+            Self::ChatRoom => "A chat room over your head.",
+            Self::Storage => "Kafra storage (with the Kafra Storage Bell).",
+            Self::Porter => "The porter sells your junk (with the Tool Dealer Bell).",
+            Self::WorldMap => "The world and this area.",
+            Self::Settings => "Display, sound, controls and more.",
+            Self::ServerRules => "Rates, difficulty, eras, events.",
+            Self::CharacterSelect => "Back to character select.",
+            Self::ExitGame => "Close PlayRO.",
+            Self::Resume => "Back to the game.",
+            Self::Dungeon => "Your memorial dungeon: its time, Destroy.",
+            Self::Bank => "The bank (with the Kafra Storage Bell).",
+        }
+    }
+
+    /// The window a command opens, whose key the list shows
+    fn hotkey(self) -> Option<HotkeyAction> {
+        Some(match self {
+            Self::Items => HotkeyAction::ToggleInventory,
+            Self::Equipment => HotkeyAction::ToggleEquipment,
+            Self::Skills => HotkeyAction::ToggleSkillTree,
+            Self::Status => HotkeyAction::ToggleStatus,
+            Self::Quests => HotkeyAction::ToggleQuest,
+            Self::Journal => HotkeyAction::ToggleJournal,
+            Self::Cart => HotkeyAction::ToggleCart,
+            Self::Party => HotkeyAction::ToggleParty,
+            Self::Guild => HotkeyAction::ToggleGuild,
+            Self::Friends => HotkeyAction::ToggleFriends,
+            Self::ChatRoom => HotkeyAction::ToggleChatRoomCreate,
+            Self::WorldMap => HotkeyAction::ToggleWorldMap,
+            Self::ServerRules => HotkeyAction::ToggleServerRules,
+            _ => return None,
+        })
+    }
+
+    fn screen(self) -> Option<Screen> {
+        Some(match self {
+            Self::Items => Screen::Items,
+            Self::Equipment => Screen::Equipment,
+            Self::Skills => Screen::Skills,
+            Self::Status => Screen::Status,
+            Self::Settings => Screen::Settings,
+            _ => return None,
+        })
+    }
+
+    /// Asks before it acts
+    fn confirm(self) -> Option<&'static str> {
+        match self {
+            Self::CharacterSelect => Some("Return to character select?"),
+            Self::ExitGame => Some("Quit the game?"),
+            _ => None,
+        }
+    }
+
+    /// ux (X7): the question's confirm: its verb
+    fn confirm_verb(self) -> &'static str {
+        if self == Self::ExitGame { "Quit" } else { "Return" }
+    }
+}
+
+/// fx2 (rv2 F1): where the menu goes once the staged points' question is answered
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Leave {
+    /// a tab (the header's, a controller's LB / RB, back to the home)
+    Screen(Screen),
+    /// a command (the rail, a tile)
+    Pick(Command),
+    /// out of the menu (the ✕, B, the key that toggles it)
+    Close,
+}
+
+/// fx2 (rv2 F1): the staged points' question: its title ("Spend 14 stat points?", "Learn 3 skill levels?")
+pub(super) fn leave_title(skills: bool, points: u32) -> String {
+    let s = if points == 1 { "" } else { "s" };
+    if skills { format!("Learn {points} skill level{s}?") } else { format!("Spend {points} stat point{s}?") }
+}
+
+/// fx2 (rv2 F1): how the question was answered
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum LeaveAnswer {
+    /// the staged points sent, then on
+    Confirm,
+    /// the staged points dropped, then on (B / Escape stays: on_escape drops the question)
+    Discard,
+}
+
+/// fx3: the game is on a remote server (rs's Play online): what needs other players shows
+pub fn is_online() -> bool {
+    settings::online().is_some()
+}
+
+/// fx3 (rv3 T11): a home tile that needs other players (Guild, Friends, a chat room; Party unless one is formed) is
+/// shown only online; every other tile always
+pub(super) fn multiplayer_tile_shown(command: Command, online: bool, in_party: bool) -> bool {
+    match command {
+        Command::Guild | Command::Friends | Command::ChatRoom => online,
+        Command::Party => online || in_party,
+        _ => true,
+    }
+}
+
+/// Where a command sits in the list
+pub(super) fn command_index(is: impl Fn(Command) -> bool) -> usize {
+    COMMANDS.iter().position(|&c| is(c)).unwrap_or(0)
+}
+
+/// The screen a window key opens with the frameless HUD
+fn screen_for(action: HotkeyAction) -> Option<Screen> {
+    // ta: on a handheld Quests and Journal are the menu's tabs
+    if frame::glass() {
+        match action {
+            HotkeyAction::ToggleQuest => return Some(Screen::Quests),
+            HotkeyAction::ToggleJournal => return Some(Screen::Journal),
+            _ => {}
+        }
+    }
+    COMMANDS
+        .iter()
+        .find(|c| c.hotkey() == Some(action))
+        .and_then(|c| c.screen())
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum Screen {
+    #[default]
+    Home,
+    Items,
+    Equipment,
+    Skills,
+    Status,
+    Settings,
+    /// d45: the companions' orders (iOS: the Companions command)
+    Companions,
+    /// ta (iOS): the quests, drawn by the quest window inside the menu's frame (`Menu::embedded`)
+    Quests,
+    /// ta (iOS): the Journal, drawn by the Journal window inside the menu's frame
+    Journal,
+}
+
+/// ta (iOS): a window the menu's frame holds as one of its tabs: where its content goes this frame
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Embedded {
+    Quests,
+    Journal,
+}
+
+#[derive(Default)]
+pub struct Menu {
+    /// mh: the header's tab row scrolled: its first tab shown, and a finger's drag on it (x pressed, first then)
+    tab_first: usize,
+    tab_drag: Option<(f32, usize)>,
+    /// mh: the open tab the row last showed (a change brings it into view)
+    tab_at: Option<usize>,
+    /// fx2 (rv2 F30): the row's room when last drawn: a re-layout (the interface scale changed) brings the open tab
+    /// into view as a change of tab does
+    tab_room: f32,
+    /// ta: this frame, the tab whose window the menu's frame holds and where its content goes (set by `build`)
+    embed_at: Option<(Embedded, Rect)>,
+    /// d29: a window opened from the menu (Quests, Party...): Some(false) until it shows, Some(true) while it is up;
+    /// closed (✕, B), the menu comes back (the client's `menu_return_frame`)
+    pub return_after: Option<bool>,
+    /// ca: the command whose window that is: the menu comes back with its focus on it (it came back on Resume)
+    return_to: Option<Command>,
+    open: bool,
+    screen: Screen,
+    /// The picked command
+    cursor: usize,
+    /// A system command waiting for Enter
+    confirm: Option<Command>,
+    /// fx2 (rv2 F1): where the player was going (another tab, a command, out of the menu) when Character or Skills
+    /// still had staged points: the question "Spend N points?" (Discard / Confirm) is up until it is answered
+    leaving: Option<Leave>,
+    /// Each command's key, as the player bound it
+    key_labels: Vec<(HotkeyAction, String)>,
+    /// Where the player stands, set by the client before `build`
+    pub place: Option<Place>,
+    /// fy2 (rv4 W7): the tracked quest in a line ("Getting started · Visit the Criatura Academy"), set by the client
+    /// before `build`: the home's card shows it
+    pub home_quest: Option<String>,
+    items: items::Items,
+    equipment: equipment::Equipment,
+    skills: skills::Skills,
+    status: status::Status,
+    companions: companions::Companions,
+    settings: settings::Settings,
+    textures: frame::Textures,
+    /// A skill or item on its way onto the skill bar
+    picker: Option<BarPicker>,
+    /// d19: drawn for a controller last frame (tabs across the top, Escape closes from any screen)
+    pad: bool,
+    /// sr: Server Rules is in the menu (not on a stock server: the client sets it from the handshake)
+    pub server_rules_shown: bool,
+    /// pk: the Storage and Porter tiles, with their second line (None: hidden; the client sets them: the server's
+    /// mod and rule on, the bell in the bag)
+    pub storage_tile: Option<String>,
+    pub porter_tile: Option<String>,
+    /// bw: the Dungeon tile (the client sets it while a memorial dungeon is up)
+    pub dungeon_tile: bool,
+    /// kb: the Bank tile, with its second line (None: hidden; the client sets it: kafra-bank on, the bell in the bag)
+    pub bank_tile: Option<String>,
+    /// ts: a skill was used from the Skills screen: the menu closed for its target (the client takes it: a
+    /// controller's cast goes at the soft target, as its hotbar press does)
+    pub used_skill: bool,
+    /// nm: the new items' keys Items showed before it was left (the client clears their marks: `take_seen_new`)
+    seen_new: Vec<String>,
+}
+
+impl Menu {
+    pub fn is_open(&self) -> bool {
+        self.open
+    }
+
+    /// d20: the skill bar picker is up (a controller's face buttons put the item or skill on their slot)
+    /// ig: an action tapped on a bag item's sheet (a long press in Items) goes to Items as its own key on that item;
+    /// false when the menu is not on Items (the sheet outlived it: nothing done)
+    pub fn item_sheet_action(&mut self, index: u16, item_id: u32, action: u8) -> bool {
+        if !self.is_open() || self.screen != Screen::Items {
+            return false;
+        }
+        self.items.sheet_action(index, item_id, action);
+        true
+    }
+
+    /// nm: the new items seen in Items since the last call (Items was left after showing them)
+    pub fn take_seen_new(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.seen_new)
+    }
+
+    pub fn picking(&self) -> bool {
+        self.open && self.picker.is_some()
+    }
+
+    /// fx2 (rv2 F1, F20): Character or Skills shows staged points: a controller's Start confirms them (Space) instead
+    /// of closing the menu
+    pub fn start_confirms(&self) -> bool {
+        self.open
+            && self.confirm.is_none()
+            && self.picker.is_none()
+            && match self.screen {
+                Screen::Status => self.status.has_staged(),
+                Screen::Skills => self.skills.has_staged(),
+                _ => false,
+            }
+    }
+
+    /// fx2 (rv2 F1): the open screen has staged points (Character's, Skills')
+    fn staged_here(&self) -> bool {
+        match self.screen {
+            Screen::Status => self.status.has_staged(),
+            Screen::Skills => self.skills.has_staged(),
+            _ => false,
+        }
+    }
+
+    /// fx2 (rv2 F1): going `to` from the open screen: true when nothing is staged there (go now); otherwise the
+    /// question goes up and the menu waits for its answer
+    fn may_leave(&mut self, to: Leave) -> bool {
+        if !self.open || !self.staged_here() {
+            return true;
+        }
+        self.leaving = Some(to);
+        self.picker = None;
+        false
+    }
+
+    /// fx2 (rv2 F1): the player closes the menu (the ✕, B, its key): asks first when points are staged
+    pub fn close_asking(&mut self) {
+        if self.may_leave(Leave::Close) {
+            self.close();
+        }
+    }
+
+    /// fx2 (rv2 F1): the question answered: the points sent or dropped, then the menu goes where it was going.
+    /// Returns whether the menu is still open
+    fn leave_answered(&mut self, answer: LeaveAnswer, ctx: &BuildCtx, events: &mut Vec<GameEvent>) -> bool {
+        let Some(to) = self.leaving.take() else {
+            return self.open;
+        };
+        match answer {
+            LeaveAnswer::Confirm => match self.screen {
+                Screen::Status => events.extend(self.status.confirm_staged(ctx.character)),
+                Screen::Skills => events.extend(self.skills.confirm_staged()),
+                _ => {}
+            },
+            LeaveAnswer::Discard => {
+                self.status.discard_staged();
+                self.skills.discard_staged();
+            }
+        }
+        match to {
+            Leave::Screen(screen) => {
+                self.set_screen(screen);
+                self.cursor = if screen == Screen::Home {
+                    command_index(|c| c == Command::Resume)
+                } else {
+                    command_index(|c| c.screen() == Some(screen)).min(COMMANDS.len() - 1)
+                };
+            }
+            Leave::Pick(command) => self.pick(command, ctx, events),
+            Leave::Close => self.close(),
+        }
+        self.open
+    }
+
+    /// fx2 (rv2 F1): the question's title and what it spends, while one is up
+    fn leave_question(&self, ctx: &BuildCtx) -> Option<(String, String)> {
+        self.leaving?;
+        let (skills, summary) = match self.screen {
+            Screen::Skills => (true, self.skills.staged_summary(ctx)),
+            _ => (false, self.status.staged_summary(ctx.character)),
+        };
+        let (points, rows) = summary?;
+        Some((leave_title(skills, points), rows))
+    }
+
+    pub fn open(&mut self) {
+        self.open = true;
+        self.leaving = None;
+        self.set_screen(Screen::Home);
+        self.confirm = None;
+        // d40: the landing's first tile
+        self.cursor = command_index(|c| c == Command::Resume);
+    }
+
+    /// ca: the menu back after a window it opened (Quests, Journal, Party, Mail...) closed: open, the focus on the
+    /// command that opened it (a controller's B comes back where it left, as a console menu's)
+    pub fn reopen(&mut self) {
+        self.open();
+        if let Some(c) = self.return_to.take() {
+            self.cursor = command_index(|x| x == c);
+        }
+    }
+
+    /// Another page: what the last one was asking goes away with it
+    fn set_screen(&mut self, screen: Screen) {
+        // nm: leaving Items: the new items it showed are seen
+        if self.screen == Screen::Items && screen != Screen::Items {
+            self.seen_new.extend(self.items.take_seen());
+        }
+        self.screen = screen;
+        self.picker = None;
+        self.items.back();
+        self.equipment.back();
+        self.settings.leave();
+    }
+
+    /// fx2 (rv2 F27): where the client draws the player's sprite on Equipment's paper doll: the draw call to put it
+    /// in at and the room to fit it in (UI units); None unless the menu drew the doll this frame
+    pub fn doll_sprite(&self) -> Option<(usize, Rect)> {
+        self.equipment.doll.filter(|_| self.open && self.screen == Screen::Equipment)
+    }
+
+    /// Settings is open and wants the client's values ([`Menu::set_settings`])
+    pub fn wants_settings(&self) -> bool {
+        self.open && self.screen == Screen::Settings && self.settings.needs_values()
+    }
+
+    /// What Settings shows, and what its resets go back to
+    pub fn set_settings(&mut self, now: SettingsValues, defaults: SettingsValues) {
+        self.settings.set_values(now, defaults);
+    }
+
+    /// Settings' Keys page waits for a key: the client hands it the next press instead of acting on it
+    pub fn is_capturing_key(&self) -> bool {
+        self.open && self.screen == Screen::Settings && self.settings.is_capturing()
+    }
+
+    /// Settings is taking text (a chat line): the keys are the text's, not the game's
+    pub fn is_editing_text(&self) -> bool {
+        self.open
+            && ((self.screen == Screen::Settings && self.settings.is_editing())
+                || (self.screen == Screen::Equipment && self.equipment.is_editing()))
+    }
+
+    /// The press the Keys page waited for; the bindings after it, when they changed
+    pub fn capture_key(&mut self, chord: KeyChord) -> Option<GameEvent> {
+        self.settings.capture(chord)
+    }
+
+    /// mJ: Settings' controller map waits for a button: the client gives it the next physical press
+    pub fn is_capturing_pad(&self) -> bool {
+        self.open && self.screen == Screen::Settings && self.settings.is_capturing_pad()
+    }
+
+    /// mJ: the physical button (`nostalre_game::comfort::PAD_BUTTON_LABELS`' index) pressed for the waiting function
+    pub fn capture_pad(&mut self, physical: u8) -> Option<GameEvent> {
+        self.settings.capture_pad(physical)
+    }
+
+    /// Escape while the Keys page waits: the key stays as it was
+    pub fn cancel_key_capture(&mut self) {
+        self.settings.cancel_capture();
+    }
+
+    /// Art the screens drew that the client has not been asked to load yet
+    pub fn take_wanted_textures(&mut self) -> Vec<String> {
+        self.textures.take()
+    }
+
+    /// The keys the commands show, from the player's bindings
+    pub fn set_key_labels(&mut self, bindings: &KeyBindings) {
+        self.key_labels = COMMANDS
+            .iter()
+            .filter_map(|c| c.hotkey())
+            .filter_map(|a| Some((a, bindings.get(a)?.short_display())))
+            .collect();
+    }
+
+    /// A window key with the frameless HUD: the menu's screen for that window, or the menu closed when that
+    /// screen is the one open; false for a key whose window has no screen
+    pub fn toggle_for(&mut self, action: HotkeyAction) -> bool {
+        let Some(screen) = screen_for(action) else {
+            return false;
+        };
+        if self.open && self.screen == screen {
+            // fx2 (rv2 F1): the key that opened Character / Skills closes it, asking first with staged points
+            self.close_asking();
+        } else if !self.open || self.may_leave(Leave::Screen(screen)) {
+            self.open_on(action);
+        }
+        true
+    }
+
+    /// The menu open on the screen for `action`'s window (the level-up note's Status or Skills)
+    pub fn open_on(&mut self, action: HotkeyAction) {
+        if let Some(screen) = screen_for(action) {
+            self.open();
+            self.set_screen(screen);
+            self.cursor = match screen {
+                Screen::Quests => command_index(|c| c == Command::Quests),
+                Screen::Journal => command_index(|c| c == Command::Journal),
+                _ => command_index(|c| c.screen() == Some(screen)),
+            };
+        }
+    }
+
+    /// ta (iOS): the menu open on its Quests or Journal tab (the HUD's Quest button, the deck's, the wheel's)
+    pub fn open_embedded(&mut self, which: Embedded) {
+        self.open();
+        self.set_screen(match which {
+            Embedded::Quests => Screen::Quests,
+            Embedded::Journal => Screen::Journal,
+        });
+        self.cursor = command_index(|c| c == if which == Embedded::Quests { Command::Quests } else { Command::Journal });
+    }
+
+    /// ta (iOS): open on that tab: the window the client draws in the menu's content this frame, and where
+    pub fn embedded(&self) -> Option<(Embedded, Rect)> {
+        self.embed_at.filter(|_| self.open)
+    }
+
+    /// cl: the menu open on the Companions page (the controller wheel's Shortcuts › Companions)
+    pub fn open_companions(&mut self) {
+        self.open();
+        self.set_screen(Screen::Companions);
+        self.cursor = command_index(|c| c == Command::Companions);
+    }
+
+    /// The menu open on its Settings screen (the iOS HUD's Settings button)
+    pub fn open_settings(&mut self) {
+        self.open();
+        self.set_screen(Screen::Settings);
+        self.cursor = command_index(|c| c == Command::Settings);
+    }
+
+    pub fn close(&mut self) {
+        self.open = false;
+        self.confirm = None;
+        self.set_screen(Screen::Home);
+    }
+
+    fn pick(&mut self, command: Command, ctx: &BuildCtx, events: &mut Vec<GameEvent>) {
+        // fx2 (rv2 F1): staged points ask before the menu goes elsewhere
+        if command.screen() != Some(self.screen) && !self.may_leave(Leave::Pick(command)) {
+            return;
+        }
+        self.cursor = command_index(|c| c == command);
+        if command == Command::Resume {
+            self.close();
+            return;
+        }
+        if command.confirm().is_some() {
+            self.confirm = Some(command);
+            self.picker = None;
+            return;
+        }
+        self.confirm = None;
+        if let Some(screen) = command.screen() {
+            self.set_screen(screen);
+            return;
+        }
+        // pk: the bells (the client checks them and says why when it can't)
+        if command == Command::Storage || command == Command::Porter {
+            events.push(if command == Command::Storage { GameEvent::UseStorageBell } else { GameEvent::SendPorter });
+            self.close();
+            return;
+        }
+        // kb: the bank by the bell (the client checks it and says why when it can't)
+        if command == Command::Bank {
+            events.push(GameEvent::OpenBankByBell);
+            self.close();
+            return;
+        }
+        // bw: the memorial dungeon's card
+        if command == Command::Dungeon {
+            events.push(GameEvent::OpenInstanceCard);
+            self.close();
+            return;
+        }
+        // mC: the mailbox (RODEX: the client opens it itself)
+        if command == Command::Mail {
+            events.push(GameEvent::OpenWindow(Box::new(GameEvent::OpenMailbox)));
+            self.close();
+            self.return_after = Some(false);
+            self.return_to = Some(command);
+            return;
+        }
+        // d45: iOS: the companions' own glass page (their orders, a mount's Off)
+        if command == Command::Companions && nostalre_resources::platform::handheld() {
+            self.set_screen(Screen::Companions);
+            return;
+        }
+        // ta: iOS: Quests and Journal are the menu's tabs (their windows drawn in its frame)
+        if frame::glass() && matches!(command, Command::Quests | Command::Journal) {
+            self.set_screen(if command == Command::Quests { Screen::Quests } else { Screen::Journal });
+            return;
+        }
+        let actions: Vec<HotkeyAction> = match command {
+            Command::Companions => [
+                (ctx.homunculus.is_some(), HotkeyAction::ToggleHomunculus),
+                (ctx.mercenary.is_some(), HotkeyAction::ToggleMercenary),
+                (ctx.pet.gid.is_some(), HotkeyAction::TogglePet),
+            ]
+            .into_iter()
+            .filter_map(|(has, action)| has.then_some(action))
+            .collect(),
+            _ => command.hotkey().into_iter().collect(),
+        };
+        // no companion: nothing to open, the menu stays
+        if actions.is_empty() {
+            return;
+        }
+        events.extend(
+            actions.into_iter().map(|action| {
+                GameEvent::OpenWindow(Box::new(GameEvent::RunHotkeyAction { action }))
+            }),
+        );
+        self.close();
+        self.return_after = Some(false);
+        self.return_to = Some(command);
+    }
+
+    /// d40: B would step back inside the open screen rather than close the menu
+    pub(super) fn screen_has_inner(&self) -> bool {
+        match self.screen {
+            Screen::Equipment => self.equipment.in_inner(),
+            Screen::Items => self.items.in_inner(),
+            Screen::Settings => self.settings.in_inner(),
+            _ => false,
+        }
+    }
+
+    fn key_label(&self, command: Command) -> Option<&str> {
+        let action = command.hotkey()?;
+        self.key_labels
+            .iter()
+            .find(|(a, _)| *a == action)
+            .map(|(_, label)| label.as_str())
+    }
+
+    fn confirm_answered(&mut self, yes: bool, events: &mut Vec<GameEvent>) {
+        if let Some(command) = self.confirm.take().filter(|_| yes) {
+            events.push(match command {
+                Command::ExitGame => GameEvent::QuitGame,
+                _ => GameEvent::BackToCharacterSelect,
+            });
+            self.close();
+        }
+    }
+}
+
+impl Window for Menu {
+    fn has_grf_textures(&self) -> bool {
+        false
+    }
+
+    fn set_has_grf_textures(&mut self, _value: bool) {}
+
+    fn grf_texture_paths() -> Vec<&'static str> {
+        Vec::new()
+    }
+}
+
+impl InGameWindow for Menu {
+    fn wants_escape(&self, _ctx: &BuildCtx) -> bool {
+        self.open
+    }
+
+    /// Escape steps back: out of a question, a screen's inner list, a screen, then the menu
+    fn on_escape(&mut self, _ctx: &mut BuildCtx) -> Vec<GameEvent> {
+        // fx2 (rv2 F1): B on the staged points' question stays with them
+        if self.leaving.take().is_some() || self.confirm.take().is_some() || self.picker.take().is_some() {
+            return Vec::new();
+        }
+        let left_inner = match self.screen {
+            Screen::Equipment => self.equipment.back(),
+            Screen::Items => self.items.back(),
+            Screen::Settings => self.settings.back(),
+            _ => false,
+        };
+        if left_inner {
+            return Vec::new();
+        }
+        // d19: with a controller every screen is a tab at the top level: B closes the menu from any of them
+        if self.screen == Screen::Home || self.pad {
+            self.close_asking();
+        } else if self.may_leave(Leave::Screen(Screen::Home)) {
+            self.set_screen(Screen::Home);
+        }
+        Vec::new()
+    }
+
+    fn owns_keyboard(&self, _ctx: &BuildCtx) -> bool {
+        self.open
+    }
+
+    fn build(&mut self, ui: &mut UiFrame, ctx: &mut BuildCtx) -> Vec<GameEvent> {
+        let mut events = Vec::new();
+        // fx2 (rv2 F27): the paper doll's sprite place is this frame's (set again only if Equipment draws it)
+        self.equipment.doll = None;
+        // fx2 (rv2 F30): an interface scale still waiting when Settings was left
+        events.extend(self.settings.take_flushed());
+        if !self.open {
+            return events;
+        }
+        if frame::glass() {
+            let mut glass_events = self.build_glass(ui, ctx);
+            events.append(&mut glass_events);
+            // (the menu closed this frame from Settings: its scale goes now)
+            events.extend(self.settings.take_flushed());
+            return events;
+        }
+        let screen = Rect::new(0.0, 0.0, ui.ctx.screen_width, ui.ctx.screen_height);
+        ui.ensure_in_z_order_with(MENU_WINDOW_ID, WindowOrder::Foreground);
+        ui.enter_window(MENU_WINDOW_ID, screen);
+        ui.interact(MENU_BG_ID, screen);
+
+        let layout = frame::Layout::new(ui);
+        frame::veil(ui);
+        let mut keys = Keys::read(ui);
+
+        let (crumb, info) = self.top_line(ctx);
+        if frame::top_line(ui, &layout, crumb, &info) && self.may_leave(Leave::Screen(Screen::Home)) {
+            self.set_screen(Screen::Home);
+            self.confirm = None;
+        }
+
+        let active = self.screen != Screen::Home;
+        let highlight = COMMANDS
+            .iter()
+            .position(|c| c.screen() == Some(self.screen))
+            .unwrap_or(self.cursor);
+        let labels = COMMANDS.map(|c| (c.label(), self.key_label(c)));
+        if let Some(i) = frame::commands(ui, &layout, &labels, FIRST_SYSTEM, highlight, active) {
+            self.pick(COMMANDS[i], ctx, &mut events);
+            if !self.open {
+                return events;
+            }
+        }
+
+        let leave_question = self.leave_question(ctx);
+        let (help, hints) = if let Some((title, rows)) = &leave_question {
+            // fx2 (rv2 F1): the staged points' question in the footer, as the desktop's other questions
+            (
+                format!("{title} {rows}"),
+                vec![
+                    frame::Hint::tap("Enter", "confirm", frame::Key::Enter),
+                    frame::Hint::tap("Del", "discard", frame::Key::Remove),
+                    frame::Hint::ESC_NO,
+                ],
+            )
+        } else if let Some(command) = self.confirm {
+            (
+                command.confirm().unwrap_or_default().to_string(),
+                vec![frame::Hint::ENTER_YES, frame::Hint::ESC_NO],
+            )
+        } else if let Some(picker) = &self.picker {
+            picker.footer(ctx)
+        } else {
+            match self.screen {
+                Screen::Home => (
+                    COMMANDS[self.cursor].help().to_string(),
+                    vec![frame::Hint::MOVE, frame::Hint::OPEN, frame::Hint::CLOSE],
+                ),
+                Screen::Items => self.items.footer(ctx),
+                Screen::Equipment => self.equipment.footer(ctx),
+                Screen::Skills => self.skills.footer(ctx),
+                Screen::Status => self.status.footer(),
+                Screen::Settings => self.settings.footer(),
+                Screen::Companions => self.companions.footer(),
+                Screen::Quests | Screen::Journal => Default::default(),
+            }
+        };
+        if let Some(key) = frame::footer(ui, &layout, &help, &hints) {
+            if key == frame::Key::Close {
+                // iOS: the footer's Close, out of the menu from any screen (fx2: staged points ask first)
+                self.confirm = None;
+                self.picker = None;
+                self.close_asking();
+                if !self.open {
+                    return events;
+                }
+            }
+            keys.press(key);
+        }
+        if keys.back {
+            events.extend(self.on_escape(ctx));
+            if !self.open {
+                return events;
+            }
+            // the page stepped back to is drawn this frame, without the press
+            keys = Keys::default();
+        }
+
+        if self.leaving.is_some() {
+            let answer = if keys.enter {
+                Some(LeaveAnswer::Confirm)
+            } else if keys.remove {
+                Some(LeaveAnswer::Discard)
+            } else {
+                None
+            };
+            if let Some(answer) = answer
+                && !self.leave_answered(answer, ctx, &mut events)
+            {
+                return events;
+            }
+            keys = Keys::default();
+        }
+        if self.confirm.is_some() {
+            if keys.enter {
+                self.confirm_answered(true, &mut events);
+                return events;
+            }
+            // the page stays in sight under the question, the keys go to the question
+            keys = Keys::default();
+        }
+        let picker_keys = keys;
+        if self.picker.is_some() {
+            keys = Keys::default();
+        }
+        let mut to_bar = None;
+
+        let area = layout.content;
+        match self.screen {
+            Screen::Home => {
+                if keys.up {
+                    self.cursor = self.cursor.checked_sub(1).unwrap_or(COMMANDS.len() - 1);
+                }
+                if keys.down {
+                    self.cursor = (self.cursor + 1) % COMMANDS.len();
+                }
+                if keys.enter {
+                    self.pick(COMMANDS[self.cursor], ctx, &mut events);
+                    if !self.open {
+                        return events;
+                    }
+                }
+                home::build(ui, ctx, area, self.place.as_ref());
+            }
+            Screen::Items => {
+                let textures = &mut self.textures;
+                let out = &mut to_bar;
+                self.items
+                    .build(ui, ctx, area, &keys, textures, out, &mut events)
+            }
+            Screen::Equipment => {
+                let textures = &mut self.textures;
+                if self
+                    .equipment
+                    .build(ui, ctx, area, &keys, textures, &mut events)
+                {
+                    self.close();
+                    return events;
+                }
+            }
+            Screen::Skills => {
+                let (textures, out) = (&mut self.textures, &mut to_bar);
+                self.skills
+                    .build(ui, ctx, area, &keys, textures, out, &mut events);
+                if self.skills.take_used() {
+                    self.close();
+                    self.used_skill = true;
+                    return events;
+                }
+            }
+            Screen::Status => self.status.build(ui, ctx, area, &keys, &mut events),
+            Screen::Settings => self.settings.build(ui, area, &keys, &mut events),
+            Screen::Companions | Screen::Quests | Screen::Journal => {}
+        }
+        if let Some(what) = to_bar {
+            self.picker = Some(BarPicker::new(what));
+        }
+        if self.picker.is_some() || self.items.asking() {
+            // over the page: the page under it takes no taps from the next frame on
+            ui.ensure_in_z_order_with(MODAL_ID, WindowOrder::Foreground);
+            ui.enter_window(MODAL_ID, area);
+        }
+        if let Some(picker) = &mut self.picker
+            && picker.build(ui, ctx, area, &picker_keys, &mut self.textures, &mut events)
+        {
+            self.picker = None;
+        }
+        events
+    }
+}
+
+impl Menu {
+    /// The breadcrumb (a screen's name) and what the top line says on the right
+    fn top_line(&self, ctx: &BuildCtx) -> (Option<&'static str>, String) {
+        let c = &*ctx.character;
+        let crumb = COMMANDS
+            .iter()
+            .find(|cmd| cmd.screen() == Some(self.screen))
+            .map(|cmd| cmd.label())
+            .filter(|_| self.screen != Screen::Home);
+        let info = match self.screen {
+            Screen::Home | Screen::Settings => self
+                .place
+                .as_ref()
+                .map(|p| {
+                    format!(
+                        "{} · {}, {}",
+                        crate::hud::place_name(ctx.data, &p.map),
+                        p.x,
+                        p.y
+                    )
+                })
+                .unwrap_or_default(),
+            Screen::Items => items::summary(c),
+            Screen::Equipment => format!(
+                "{} · {}",
+                c.name,
+                nostalre_game::character::job_class_name(ctx.job_class)
+            ),
+            Screen::Skills => self.skills.summary(c.skill_point),
+            Screen::Status => format!("Stat points {}", c.status_point),
+            Screen::Companions | Screen::Quests | Screen::Journal => String::new(),
+        };
+        let crumb = crumb.or((self.screen == Screen::Companions).then_some("Companions"));
+        (crumb, info)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// fx3 (rv3 T11): single player: no Guild, Friends or chat room tile; Party only with a party
+    #[test]
+    fn multiplayer_tiles_only_online() {
+        use super::Command;
+        for c in [Command::Guild, Command::Friends, Command::ChatRoom, Command::Party] {
+            assert!(!super::multiplayer_tile_shown(c, false, false), "{c:?}");
+            assert!(super::multiplayer_tile_shown(c, true, false), "{c:?}");
+        }
+        assert!(super::multiplayer_tile_shown(Command::Party, false, true));
+        assert!(super::multiplayer_tile_shown(Command::Mail, false, false));
+        assert!(super::multiplayer_tile_shown(Command::Quests, false, false));
+    }
+
+    use super::*;
+    use nostalre_game::character::Character;
+    use nostalre_game::data_table::DataTable;
+    use nostalre_game::skill::SkillEnum;
+    use nostalre_ui::context::UiContext;
+    use nostalre_ui::state::StateCache;
+    use nostalre_ui::test_support::test_frame;
+
+    fn frame_with(menu: &mut Menu, set: impl FnOnce(&mut UiContext)) -> Vec<GameEvent> {
+        frame_on(menu, &mut Character::new(), set)
+    }
+
+    fn frame_on(
+        menu: &mut Menu,
+        character: &mut Character,
+        set: impl FnOnce(&mut UiContext),
+    ) -> Vec<GameEvent> {
+        let data = DataTable::new();
+        let mut ctx = BuildCtx::test(character, &data);
+        let mut state = StateCache::new();
+        let mut ui_ctx = UiContext::new(1280.0, 720.0);
+        set(&mut ui_ctx);
+        let mut ui = test_frame(&mut ui_ctx, &mut state);
+        menu.build(&mut ui, &mut ctx)
+    }
+
+    fn potions(count: i16) -> Character {
+        use nostalre_game::item::{Item, ItemType};
+        let mut character = Character::new();
+        let mut item = Item::from_tables(501, ItemType::Healing, &DataTable::new());
+        item.index = 2;
+        item.count = count;
+        item.is_identified = true;
+        character.inventory.add_item(item);
+        character
+    }
+
+    fn press(code: nostalre_ui::context::PhysicalKeyCode) -> impl FnOnce(&mut UiContext) {
+        move |ui| ui.pressed_codes.push(code)
+    }
+
+    #[test]
+    fn a_skill_used_from_the_skills_screen_closes_the_menu_for_its_target() {
+        use nostalre_ui::context::PhysicalKeyCode as Code;
+        let mut menu = Menu::default();
+        menu.toggle_for(HotkeyAction::ToggleSkillTree);
+        assert_eq!(menu.screen, Screen::Skills);
+        let mut character = skills::tests::mage();
+        let data = DataTable::new();
+        // a Novice's screen (the test's job): the Mage's skills on its "Other" page
+        menu.skills.pick_for_test(&BuildCtx::test(&mut character, &data), SkillEnum::MgColdbolt);
+        let events = frame_on(&mut menu, &mut character, press(Code::KeyU));
+        assert!(matches!(events.as_slice(), [GameEvent::RequestUseSkill { skill: SkillEnum::MgColdbolt, level: 5 }]), "{events:?}");
+        assert!(!menu.is_open());
+        assert!(std::mem::take(&mut menu.used_skill));
+    }
+
+    /// fx2 (rv2 F1): the desktop menu stages too (Enter sends nothing); leaving with staged points asks; Escape stays,
+    /// Del (Discard) drops them and goes on, Enter (Confirm) sends them and goes on
+    #[test]
+    fn leaving_character_with_staged_points_asks_first() {
+        use nostalre_ui::context::PhysicalKeyCode as Code;
+        let data = DataTable::new();
+        let mut menu = Menu::default();
+        menu.toggle_for(HotkeyAction::ToggleStatus);
+        let mut character = Character::new();
+        character.status_point = 30;
+        character.str = 40;
+        character.str_cost = 5;
+        assert!(frame_on(&mut menu, &mut character, |ui| ui.key_enter = true).is_empty());
+        assert!(menu.status.has_staged());
+        // the window key closes the menu: the question first
+        assert!(menu.toggle_for(HotkeyAction::ToggleStatus));
+        assert!(menu.is_open() && menu.leaving == Some(Leave::Close));
+        let (title, rows) = menu.leave_question(&BuildCtx::test(&mut character, &data)).unwrap();
+        assert_eq!((title.as_str(), rows.as_str()), ("Spend 5 stat points?", "STR +1"));
+        // Escape stays with the points
+        menu.on_escape(&mut BuildCtx::test(&mut character, &data));
+        assert!(menu.is_open() && menu.leaving.is_none() && menu.status.has_staged());
+        // Del: Discard, and the menu closes as asked
+        menu.toggle_for(HotkeyAction::ToggleStatus);
+        assert!(frame_on(&mut menu, &mut character, |ui| ui.key_delete = true).is_empty());
+        assert!(!menu.is_open() && !menu.status.has_staged());
+        // a tab away (the crumb's Home) with a point staged; Enter: Confirm sends it, then Home
+        menu.toggle_for(HotkeyAction::ToggleStatus);
+        frame_on(&mut menu, &mut character, |ui| ui.key_enter = true);
+        assert!(!menu.may_leave(Leave::Screen(Screen::Home)));
+        let events = frame_on(&mut menu, &mut character, |ui| ui.key_enter = true);
+        assert!(matches!(events.as_slice(), [GameEvent::RequestStatChange { .. }]), "{events:?}");
+        assert_eq!(menu.screen, Screen::Home);
+        assert!(!menu.status.has_staged());
+        // nothing staged: no question
+        menu.set_screen(Screen::Status);
+        assert!(menu.may_leave(Leave::Close));
+        let _ = Code::Space;
+    }
+
+    #[test]
+    fn the_staged_points_question_says_what_it_spends() {
+        assert_eq!(leave_title(false, 14), "Spend 14 stat points?");
+        assert_eq!(leave_title(false, 1), "Spend 1 stat point?");
+        assert_eq!(leave_title(true, 3), "Learn 3 skill levels?");
+    }
+
+    #[test]
+    fn the_system_commands_follow_the_gap() {
+        assert_eq!(COMMANDS[FIRST_SYSTEM], Command::Settings);
+        assert!(
+            COMMANDS[..FIRST_SYSTEM]
+                .iter()
+                .all(|c| c.confirm().is_none())
+        );
+    }
+
+    #[test]
+    fn a_window_key_opens_its_screen_and_closes_it_again() {
+        let mut menu = Menu::default();
+        assert!(menu.toggle_for(HotkeyAction::ToggleInventory));
+        assert!(menu.is_open());
+        assert_eq!(menu.screen, Screen::Items);
+        assert!(menu.toggle_for(HotkeyAction::ToggleStatus));
+        assert_eq!(menu.screen, Screen::Status);
+        assert!(menu.toggle_for(HotkeyAction::ToggleStatus));
+        assert!(!menu.is_open());
+        assert!(!menu.toggle_for(HotkeyAction::ToggleQuest));
+    }
+
+    #[test]
+    fn an_item_goes_on_the_slot_picked_for_it() {
+        use nostalre_ui::context::PhysicalKeyCode as Code;
+        let mut menu = Menu::default();
+        menu.toggle_for(HotkeyAction::ToggleInventory);
+        let mut character = potions(5);
+        frame_on(&mut menu, &mut character, press(Code::KeyS));
+        assert!(menu.picker.is_some());
+        frame_on(&mut menu, &mut character, |ui| ui.key_right = true);
+        let events = frame_on(&mut menu, &mut character, |ui| ui.key_enter = true);
+        assert!(matches!(
+            events.as_slice(),
+            [GameEvent::RequestHotkeyChange {
+                index: 1,
+                is_skill: false,
+                id: 501,
+                ..
+            }]
+        ));
+        assert!(menu.picker.is_none());
+        assert!(menu.is_open());
+    }
+
+    #[test]
+    fn the_skill_bar_question_goes_with_its_screen_and_alt_s_is_not_s() {
+        use nostalre_ui::context::PhysicalKeyCode as Code;
+        let mut menu = Menu::default();
+        menu.toggle_for(HotkeyAction::ToggleInventory);
+        let mut character = potions(5);
+        frame_on(&mut menu, &mut character, |ui| {
+            ui.pressed_codes.push(Code::KeyS);
+            ui.alt_pressed = true;
+        });
+        assert!(menu.picker.is_none());
+        frame_on(&mut menu, &mut character, press(Code::KeyS));
+        assert!(menu.picker.is_some());
+        menu.toggle_for(HotkeyAction::ToggleSkillTree);
+        assert!(menu.picker.is_none());
+
+        // nor does it outlive the menu, or wait under a question Enter would answer
+        menu.toggle_for(HotkeyAction::ToggleInventory);
+        frame_on(&mut menu, &mut character, press(Code::KeyS));
+        menu.close();
+        menu.open();
+        assert!(menu.picker.is_none());
+        menu.toggle_for(HotkeyAction::ToggleInventory);
+        frame_on(&mut menu, &mut character, press(Code::KeyS));
+        let data = DataTable::new();
+        let ctx = BuildCtx::test(&mut character, &data);
+        menu.pick(Command::ExitGame, &ctx, &mut Vec::new());
+        assert!(menu.picker.is_none());
+    }
+
+    /// ca: B out of a window the menu opened brings the menu back on that command, not on Resume
+    #[test]
+    fn the_menu_comes_back_on_the_command_whose_window_closed() {
+        let mut character = Character::new();
+        let data = DataTable::new();
+        let ctx = BuildCtx::test(&mut character, &data);
+        for command in [Command::Quests, Command::Mail] {
+            let mut menu = Menu::default();
+            menu.open();
+            menu.pick(command, &ctx, &mut Vec::new());
+            assert!(!menu.is_open());
+            assert_eq!(menu.return_after, Some(false));
+            menu.reopen();
+            assert!(menu.is_open());
+            assert_eq!(COMMANDS[menu.cursor], command, "{command:?}");
+            // opened again by Start: Resume, as before
+            menu.close();
+            menu.open();
+            assert_eq!(COMMANDS[menu.cursor], Command::Resume);
+        }
+    }
+
+    #[test]
+    fn chat_room_opens_the_create_sheet() {
+        let mut character = Character::new();
+        let data = DataTable::new();
+        let ctx = BuildCtx::test(&mut character, &data);
+        let mut menu = Menu::default();
+        menu.open();
+        let mut events = Vec::new();
+        menu.pick(Command::ChatRoom, &ctx, &mut events);
+        assert!(matches!(events.as_slice(), [GameEvent::OpenWindow(e)]
+            if matches!(**e, GameEvent::RunHotkeyAction { action: HotkeyAction::ToggleChatRoomCreate })));
+        assert!(!menu.is_open());
+    }
+
+    #[test]
+    fn a_drop_question_for_an_item_gone_goes_away() {
+        let mut menu = Menu::default();
+        menu.toggle_for(HotkeyAction::ToggleInventory);
+        let mut character = potions(30);
+        frame_on(&mut menu, &mut character, |ui| ui.key_delete = true);
+        assert!(menu.items.asking());
+        character.inventory.remove_item(2);
+        assert!(frame_on(&mut menu, &mut character, |ui| ui.key_enter = true).is_empty());
+        assert!(!menu.items.asking());
+    }
+
+    #[test]
+    fn a_stack_asks_how_many_to_drop() {
+        let mut menu = Menu::default();
+        menu.toggle_for(HotkeyAction::ToggleInventory);
+        let mut character = potions(30);
+        assert!(frame_on(&mut menu, &mut character, |ui| ui.key_delete = true).is_empty());
+        frame_on(&mut menu, &mut character, |ui| {
+            ui.typed_chars = vec!['1', '2']
+        });
+        let events = frame_on(&mut menu, &mut character, |ui| ui.key_enter = true);
+        assert!(matches!(
+            events.as_slice(),
+            [GameEvent::RequestDropItem {
+                index: 2,
+                count: 12
+            }]
+        ));
+        // a single item asks too
+        let mut one = potions(1);
+        assert!(frame_on(&mut menu, &mut one, |ui| ui.key_delete = true).is_empty());
+        let events = frame_on(&mut menu, &mut one, |ui| ui.key_enter = true);
+        assert!(matches!(
+            events.as_slice(),
+            [GameEvent::RequestDropItem { index: 2, count: 1 }]
+        ));
+    }
+
+    #[test]
+    fn enter_on_a_window_command_opens_that_window_and_closes_the_menu() {
+        let mut menu = Menu::default();
+        menu.open();
+        menu.cursor = COMMANDS.iter().position(|&c| c == Command::Quests).unwrap();
+        let events = frame_with(&mut menu, |ui| ui.key_enter = true);
+        // opened, never closed: the client leaves an open window as it is
+        let [GameEvent::OpenWindow(window)] = events.as_slice() else {
+            panic!("{events:?}");
+        };
+        assert!(matches!(
+            **window,
+            GameEvent::RunHotkeyAction {
+                action: HotkeyAction::ToggleQuest
+            }
+        ));
+        assert!(!menu.is_open());
+    }
+
+    #[test]
+    fn escape_steps_back_from_a_screen_then_closes() {
+        let mut menu = Menu::default();
+        menu.open();
+        // d40: the menu opens on Resume; Items picked
+        menu.cursor = command_index(|c| c == Command::Items);
+        frame_with(&mut menu, |ui| ui.key_enter = true);
+        assert_eq!(menu.screen, Screen::Items);
+        let mut character = Character::new();
+        let data = DataTable::new();
+        let mut ctx = BuildCtx::test(&mut character, &data);
+        menu.on_escape(&mut ctx);
+        assert_eq!(menu.screen, Screen::Home);
+        assert!(menu.is_open());
+        menu.on_escape(&mut ctx);
+        assert!(!menu.is_open());
+    }
+
+    /// The menu on Settings, its values loaded
+    fn settings_open() -> Menu {
+        let mut menu = Menu::default();
+        menu.open();
+        menu.cursor = command_index(|c| c == Command::Settings);
+        frame_with(&mut menu, |ui| ui.key_enter = true);
+        assert!(menu.wants_settings());
+        menu.set_settings(SettingsValues::default(), SettingsValues::default());
+        assert!(!menu.wants_settings());
+        menu
+    }
+
+    #[test]
+    fn a_setting_applies_at_once_and_the_menu_stays() {
+        let mut menu = settings_open();
+        let events = frame_with(&mut menu, |ui| ui.key_enter = true);
+        assert!(matches!(
+            events.as_slice(),
+            [GameEvent::GraphicsSettingsChanged { persist: true, .. }]
+        ));
+        assert!(menu.is_open());
+        // read again the next time the screen opens
+        menu.set_screen(Screen::Home);
+        menu.set_screen(Screen::Settings);
+        assert!(menu.wants_settings());
+    }
+
+    /// mJ: Comfort's first row (Text size) steps on Enter and sends the comfort settings whole
+    #[test]
+    fn the_comfort_page_sends_its_settings() {
+        use nostalre_ui::context::PhysicalKeyCode as Code;
+        let mut menu = settings_open();
+        for _ in 0..5 {
+            frame_with(&mut menu, press(Code::PageDown));
+        }
+        let events = frame_with(&mut menu, |ui| ui.key_enter = true);
+        let [GameEvent::ComfortChanged(c)] = events.as_slice() else { panic!("{events:?}") };
+        assert_eq!(c.text_size, 2, "Normal to Large");
+    }
+
+    #[test]
+    fn the_keys_page_waits_for_a_key_and_escape_keeps_the_old_one() {
+        use nostalre_ui::context::PhysicalKeyCode as Code;
+        let mut menu = settings_open();
+        // mJ: Comfort sits before Keys
+        for _ in 0..6 {
+            frame_with(&mut menu, press(Code::PageDown));
+        }
+        frame_with(&mut menu, |ui| ui.key_enter = true);
+        assert!(menu.is_capturing_key());
+        let mut character = Character::new();
+        let data = DataTable::new();
+        let mut ctx = BuildCtx::test(&mut character, &data);
+        menu.on_escape(&mut ctx);
+        assert!(!menu.is_capturing_key());
+        assert!(menu.is_open());
+
+        frame_with(&mut menu, |ui| ui.key_enter = true);
+        let alt_i = KeyChord::new("KeyI", true, false, false);
+        let Some(GameEvent::KeyBindingsChanged(keys)) = menu.capture_key(alt_i.clone()) else {
+            panic!("no change");
+        };
+        assert_eq!(keys.get(HotkeyAction::ToggleInventory), Some(&alt_i));
+    }
+
+    /// s111: a Magnifier (index 2, when `magnifier`) and an unappraised Knife (index 3) and Main Gauche (index 4)
+    fn unappraised(magnifier: bool) -> Character {
+        use nostalre_game::item::{Item, ItemType};
+        let mut character = Character::new();
+        let data = DataTable::new();
+        if magnifier {
+            let mut m = Item::from_tables(611, ItemType::Usable, &data);
+            m.index = 2;
+            m.count = 3;
+            m.is_identified = true;
+            character.inventory.add_item(m);
+        }
+        for (index, id) in [(3, 1201), (4, 1207)] {
+            let mut knife = Item::from_tables(id, ItemType::Weapon, &data);
+            knife.index = index;
+            knife.count = 1;
+            knife.is_identified = false;
+            character.inventory.add_item(knife);
+        }
+        character
+    }
+
+    #[test]
+    fn enter_on_an_unappraised_item_identifies_it_with_a_magnifier() {
+        use nostalre_ui::context::PhysicalKeyCode as Code;
+        let mut menu = Menu::default();
+        menu.toggle_for(HotkeyAction::ToggleInventory);
+        let mut character = unappraised(true);
+        // mH-1: All, Usable, Equip
+        frame_on(&mut menu, &mut character, press(Code::PageDown));
+        frame_on(&mut menu, &mut character, press(Code::PageDown));
+        let events = frame_on(&mut menu, &mut character, |ui| ui.key_enter = true);
+        assert!(
+            matches!(events.as_slice(), [GameEvent::IdentifyItems { indices }] if indices == &vec![3]),
+            "{events:?}"
+        );
+        // S (a controller's X): every unappraised item, one Magnifier each
+        let events = frame_on(&mut menu, &mut character, press(Code::KeyS));
+        assert!(
+            matches!(events.as_slice(), [GameEvent::IdentifyItems { indices }] if indices == &vec![3, 4]),
+            "{events:?}"
+        );
+        assert!(menu.picker.is_none());
+    }
+
+    #[test]
+    fn without_a_magnifier_enter_does_what_it_did() {
+        use nostalre_ui::context::PhysicalKeyCode as Code;
+        let mut menu = Menu::default();
+        menu.toggle_for(HotkeyAction::ToggleInventory);
+        let mut character = unappraised(false);
+        // mH-1: All, Usable, Equip
+        frame_on(&mut menu, &mut character, press(Code::PageDown));
+        frame_on(&mut menu, &mut character, press(Code::PageDown));
+        let events = frame_on(&mut menu, &mut character, |ui| ui.key_enter = true);
+        assert!(matches!(events.as_slice(), [GameEvent::RequestEquipItem { index: 3, .. }]), "{events:?}");
+    }
+
+    #[test]
+    fn exit_asks_first() {
+        let mut menu = Menu::default();
+        menu.open();
+        menu.cursor = COMMANDS
+            .iter()
+            .position(|&c| c == Command::ExitGame)
+            .unwrap();
+        assert!(frame_with(&mut menu, |ui| ui.key_enter = true).is_empty());
+        let events = frame_with(&mut menu, |ui| ui.key_enter = true);
+        assert!(matches!(events.as_slice(), [GameEvent::QuitGame]));
+    }
+}
