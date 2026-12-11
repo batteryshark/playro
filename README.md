@@ -26,6 +26,17 @@ for touch screens, controllers, and mouse and keyboard, with a lot of quality-of
 | ![Server Settings](docs/screenshots/server-settings.jpg) | |
 | **Server Settings NPC:** EXP and drop rates, death penalty, MVP difficulty, solo rules, applied with no restart | |
 
+### Look it up without leaving the game
+
+| | |
+|---|---|
+| ![Bestiary drops](docs/screenshots/bestiary-drops.jpg) | ![Drop lookup](docs/screenshots/drop-lookup.jpg) |
+| **Bestiary:** every monster you've met, with its stats, element, race and size, and its drops at *your* server's rates | **Drop lookup:** who drops an item or card, the likeliest first, the maps they spawn on, and "Route here" to walk you there |
+
+No wiki in another window, and no database site to alt-tab to. The Journal knows the monsters, drops and spawns of
+the world you're actually playing, rates and all. Anything you haven't found yet stays a "???" unless you turn on
+Spoilers. "Where it drops" on any item in your bag, storage or a shop opens straight to its lookup.
+
 ### Hold it upright: a DS-style split
 
 | | |
