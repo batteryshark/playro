@@ -103,6 +103,8 @@ OnInit:
 		setbattleflag "taekwon_ranker_after", ($PRS_ranker_after == -1 ? 0 : $PRS_ranker_after);
 	if ($PRS_rk_cap)
 		setbattleflag "taekwon_max_base_level", 99;
+	if ($PRS_4th_max_lv)
+		setbattleflag "fourth_max_base_level", $PRS_4th_max_lv;
 	// sr step 9: Economy's item auto-get (rAthena's item_auto_get: drops straight to the bag, every player), kept in
 	// $PRS_item_auto_get (the flag's value, 0 as -1; unset: the conf's)
 	if ($PRS_item_auto_get)
@@ -134,6 +136,8 @@ OnInit:
 		"flag:taekwon_ranker_after", "F_PRS_RuleGameplay";
 	callfunc "F_PRS_Rule", "rk_cap", "Classes", "choice", 175, 99, 175, "175=175,99=99", "Taekwon level cap",
 		"flag:taekwon_max_base_level", "F_PRS_RuleGameplay";
+	callfunc "F_PRS_Rule", "fourth_max_lv", "Classes", "number", 275, 1, 999, "", "4th class max base level",
+		"flag:fourth_max_base_level", "F_PRS_RuleGameplay";
 	callfunc "F_PRS_Rule", "item_auto_get", "Economy", "toggle", 0, 0, 1, "", "Drops straight to the bag (everyone)",
 		"flag:item_auto_get", "F_PRS_RuleGameplay";
 	end;
@@ -162,6 +166,10 @@ function	script	F_PRS_RuleGameplay	{
 		else
 			disablenpc "Job Master#playro";
 		debugmes "PlayRO settings: job changes " + ($PRS_jobs_instant ? "instant" : "quests") + " (" + .@who$ + ")";
+	} else if (.@k$ == "fourth_max_lv") {
+		$PRS_4th_max_lv = .@v;
+		setbattleflag "fourth_max_base_level", .@v;
+		debugmes "PlayRO settings: 4th class max base level " + .@v + " (" + .@who$ + ")";
 	} else if (.@k$ == "solo_party") {
 		$PRS_solo_party = .@v;
 		if ($PRS_solo_party && playerattached())

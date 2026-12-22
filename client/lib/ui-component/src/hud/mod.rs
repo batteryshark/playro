@@ -353,6 +353,8 @@ pub struct Hud {
     pub rail: RailState,
     /// The iOS HUD's map: collapsed to a compass medallion (the client keeps it across launches, d13)
     pub map_collapsed: bool,
+    /// Portrait mode: shrink minimap before collapsing/hiding
+    pub portrait_map_compact: bool,
     /// d19: controller mode: the map see-through over the world (L3 cycles full, see-through, collapsed)
     pub map_clear: bool,
     /// The iOS HUD: the client has the player's sprite to draw into the status card's portrait (d13)
@@ -723,24 +725,87 @@ impl Hud {
         let mut layout = mobile::Layout::new(w, gh, ui.touch_min(), line);
         low_hp_vignette(ui, ctx, gh);
         loot::glows(ui, &self.input.loot_glows);
-        // the map: the controller's, three quarters of the touch HUD's, top right
+        // Portrait: interactive minimap with normal -> compact -> collapsed/hidden cycle
         let m = layout.minimap;
-        let side = (m.w * PAD_MAP_SCALE).round();
+        let scale = if self.portrait_map_compact {
+            PAD_MAP_SCALE * 0.68
+        } else {
+            PAD_MAP_SCALE
+        };
+        let side = (m.w * scale).round().max(48.0);
         layout.minimap = Rect::new(m.x + m.w - side, m.y, side, side);
         let base = layout.minimap.w + 16.0 + (w - 8.0 - (layout.minimap.x + layout.minimap.w + 8.0)).max(0.0);
         let panel_w = mobile::pad_panel_w(ui, ctx, &self.input, base, layout.map_panel.w);
         let name_lines = mobile::pad_name_lines(ui, ctx, &self.input, panel_w) as f32;
         let panel_h = layout.minimap.h + 12.0 + (1.0 + name_lines) * line + 4.0;
-        let map = if self.map_collapsed {
-            mobile::folded_map(ui, layout.map_medallion, self.mobile_art, false);
-            layout.map_medallion
-        } else {
-            let mm = layout.minimap;
-            let right = mm.x + mm.w + 8.0 + (w - 8.0 - (mm.x + mm.w + 8.0)).max(0.0);
-            let panel = Rect::new(right - panel_w, layout.map_top(), panel_w, panel_h);
-            mobile::map_panel_in(ui, ctx, &self.input, &layout, panel, !self.map_clear, true);
-            panel
-        };
+
+        let (map, portrait_zone, portrait_zones, portrait_tap_medallion, portrait_tap_shrink, portrait_tap_handle) =
+            if self.map_collapsed {
+                let med = layout.map_medallion;
+                let back_r = Rect::new(
+                    (med.x - 12.0).max(2.0),
+                    (med.y - 12.0).max(2.0),
+                    med.w + 24.0,
+                    med.h + 24.0,
+                );
+                let hit_r = ui.touch_hit(back_r);
+                let finger_hit = ui.ctx.fingers.iter().any(|f| f.landed && hit_r.contains(f.x, f.y));
+                let mouse_hit = ui.ctx.mouse_clicked && hit_r.contains(ui.ctx.mouse_x, ui.ctx.mouse_y);
+                let held = ui.ctx.fingers.iter().any(|f| !f.lifted && hit_r.contains(f.x, f.y))
+                    || (ui.ctx.mouse_down && hit_r.contains(ui.ctx.mouse_x, ui.ctx.mouse_y));
+                mobile::glass(ui, back_r, back_r.w / 2.0, 0.72);
+                mobile::folded_map(ui, med, self.mobile_art, held);
+                (
+                    back_r,
+                    hit_r,
+                    vec![med, back_r, hit_r],
+                    finger_hit || mouse_hit,
+                    false,
+                    false,
+                )
+            } else {
+                let mm = layout.minimap;
+                let right = mm.x + mm.w + 8.0 + (w - 8.0 - (mm.x + mm.w + 8.0)).max(0.0);
+                let panel = Rect::new(right - panel_w, layout.map_top(), panel_w, panel_h);
+                mobile::map_panel_in(ui, ctx, &self.input, &layout, panel, !self.map_clear, true);
+
+                let handle_sz = ui.touch_min().max(36.0).min(44.0);
+                let handle_r = Rect::new(
+                    (panel.x - handle_sz * 0.45).max(4.0),
+                    (panel.y + panel.h - handle_sz * 0.85).min(gh - handle_sz - 4.0),
+                    handle_sz,
+                    handle_sz,
+                );
+                let handle_hit = ui.touch_hit(handle_r);
+
+                let handle_tap = ui.ctx.fingers.iter().any(|f| f.landed && handle_hit.contains(f.x, f.y))
+                    || (ui.ctx.mouse_clicked && handle_hit.contains(ui.ctx.mouse_x, ui.ctx.mouse_y));
+                let handle_held = ui.ctx.fingers.iter().any(|f| !f.lifted && handle_hit.contains(f.x, f.y))
+                    || (ui.ctx.mouse_down && handle_hit.contains(ui.ctx.mouse_x, ui.ctx.mouse_y));
+
+                let d = (handle_r.w * 0.68).floor();
+                let c = mobile::centred_in(handle_r, d);
+                mobile::round_glass(ui, c, handle_held);
+                let (cx, cy) = (c.x + c.w / 2.0, c.y + c.h / 2.0);
+                let dy = if self.portrait_map_compact { 1.0 } else { -1.0 };
+                mobile::chevron(
+                    ui,
+                    cx,
+                    cy + if self.portrait_map_compact { 1.0 } else { -1.0 },
+                    0.0,
+                    dy,
+                    (d * 0.44).floor(),
+                    [46.0 / 255.0, 72.0 / 255.0, 120.0 / 255.0, 1.0],
+                );
+                (
+                    panel,
+                    handle_hit,
+                    vec![handle_r, handle_hit],
+                    false,
+                    false,
+                    handle_tap,
+                )
+            };
         self.keep_clear.push(map);
         // the soft target's ring and plate, a ground skill's reticle
         if let Some(pad) = &self.input.pad {
@@ -829,6 +894,34 @@ impl Hud {
         self.touch_input = TouchInput::default();
         let a_verb = self.input.pad.as_ref().and_then(|p| p.target.as_ref()).map(|t| t.kind.verb());
         self.deck_input = deck::build(ui, ctx, &deck, &self.input, &mut self.touch, self.mobile_art, a_verb, self.input.talking);
+        for zr in portrait_zones.into_iter().chain(std::iter::once(portrait_zone)) {
+            if !self.touch.zones.iter().any(|r| {
+                (r.x - zr.x).abs() < 0.5
+                    && (r.y - zr.y).abs() < 0.5
+                    && (r.w - zr.w).abs() < 0.5
+                    && (r.h - zr.h).abs() < 0.5
+            }) {
+                self.touch.zones.push(zr);
+            }
+        }
+        if portrait_tap_medallion {
+            self.map_collapsed = false;
+            self.portrait_map_compact = false;
+            ui.ctx.mouse_clicked = false;
+        }
+        if portrait_tap_shrink {
+            self.portrait_map_compact = !self.portrait_map_compact;
+            ui.ctx.mouse_clicked = false;
+        }
+        if portrait_tap_handle {
+            if !self.portrait_map_compact {
+                self.portrait_map_compact = true;
+            } else {
+                self.portrait_map_compact = false;
+                self.map_collapsed = true;
+            }
+            ui.ctx.mouse_clicked = false;
+        }
         // tw: the touch wheel in the game's part, over the deck too (a tap there closes it)
         self.touch_wheel(ui, (0.0, 0.0, w, gh), (0.0, 0.0, w, full_h), None);
         if let Some((style_, pw)) = pad_wheel {

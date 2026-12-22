@@ -194,7 +194,11 @@ impl Cadence {
 /// hz: the most refreshes that still make `cap` or more (a 90 Hz screen at 60: every refresh, 90 fps; rounding gave
 /// every second, 45); a 59.94 Hz screen still counts as 60
 fn cap_divisor(mhz: u32, cap: u32) -> Option<u32> {
-    (cap > 0 && cap < 120).then(|| ((mhz as f32 / 1000.0 / cap as f32 + 0.05).floor() as u32).max(1))
+    (cap > 0 && cap < 120).then(|| {
+        let ratio = mhz as f32 / 1000.0 / cap as f32;
+        let div = if cap <= 24 { ratio.round() } else { (ratio + 0.05).floor() };
+        (div as u32).max(1)
+    })
 }
 
 /// hz: frames paced by the screen: `display_paced` or, on a computer or the Deck, Frame rate Max (the screen's full

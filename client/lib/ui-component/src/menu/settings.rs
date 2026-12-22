@@ -118,11 +118,20 @@ fn frame_caps() -> &'static [(u32, &'static str)] {
         // hz: a computer or the Deck: the screen's full rate (90, 120, 144 ...)
         if cfg!(target_os = "ios") {
             &[(60, "60 steady"), (120, "120 (smooth)"), (30, "30 (battery)")]
+        } else if cfg!(target_os = "android") {
+            &[(60, "60 steady"), (120, "Max (smooth)"), (30, "30 (battery)"), (24, "24 (battery)")]
         } else {
             &[(60, "60 steady"), (120, "Max (smooth)"), (30, "30 (battery)")]
         }
     } else {
-        &[(60, "60 steady"), (30, "30 (battery)")]
+        #[cfg(target_os = "android")]
+        {
+            &[(60, "60 steady"), (30, "30 (battery)"), (24, "24 (battery)")]
+        }
+        #[cfg(not(target_os = "android"))]
+        {
+            &[(60, "60 steady"), (30, "30 (battery)")]
+        }
     }
 }
 

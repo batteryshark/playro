@@ -8939,6 +8939,7 @@ static const struct _battle_data {
 	{ "overweight_blocks_attack",           &battle_config.overweight_blocks_attack,        1,      0,      1,              },
 	{ "taekwon_ranker_after",               &battle_config.taekwon_ranker_after,            2,      0,      2,              },
 	{ "taekwon_max_base_level",             &battle_config.taekwon_max_base_level,          175,    1,      MAX_LEVEL,      },
+	{ "fourth_max_base_level",              &battle_config.fourth_max_base_level,           275,    1,      MAX_LEVEL,      },
 	{ "solo_item_storage",                  &battle_config.solo_item_storage,               1,      0,      1,              },
 	{ "solo_item_drop",                     &battle_config.solo_item_drop,                  1,      0,      1,              },
 	{ "auto_identify",                      &battle_config.auto_identify,                   1,      0,      1,              },

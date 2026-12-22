@@ -113,6 +113,10 @@ public class PlayROActivity extends NativeActivity {
         previewBar.update(0, y, -1, -1);
     }
 
+    private void onPreviewPlace() {
+        placePreview();
+    }
+
     private void showPreview() {
         View decor = getWindow().getDecorView();
         if (previewBar == null) {
@@ -141,12 +145,7 @@ public class PlayROActivity extends NativeActivity {
         placePreview();
         // the keyboard slides in: place the bar again once its height is known
         for (int ms : new int[] {150, 400, 800}) {
-            decor.postDelayed(new Runnable() {
-                @Override
-                public void run() {
-                    placePreview();
-                }
-            }, ms);
+            decor.postDelayed(this::onPreviewPlace, ms);
         }
     }
 
@@ -158,41 +157,39 @@ public class PlayROActivity extends NativeActivity {
 
     /** The text in the field being typed into (any thread). */
     public void preview(final String text) {
-        runOnUiThread(new Runnable() {
-            @Override
-            public void run() {
-                previewValue = text;
-                if (previewText != null) {
-                    previewText.setText(text + "|");
-                    placePreview();
-                }
-            }
-        });
+        runOnUiThread(() -> applyPreview(text));
+    }
+
+    private void applyPreview(final String text) {
+        previewValue = text;
+        if (previewText != null) {
+            previewText.setText(text + "|");
+            placePreview();
+        }
     }
 
     /** The on-screen keyboard shown or hidden (any thread: done on the UI thread). */
     public void keyboard(final boolean show) {
-        runOnUiThread(new Runnable() {
-            @Override
-            public void run() {
-                View decor = getWindow().getDecorView();
-                InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-                if (imm == null) {
-                    return;
-                }
-                if (show) {
-                    decor.setFocusable(true);
-                    decor.setFocusableInTouchMode(true);
-                    decor.requestFocus();
-                    imm.showSoftInput(decor, InputMethodManager.SHOW_FORCED);
-                    showPreview();
-                } else {
-                    hidePreview();
-                    imm.hideSoftInputFromWindow(decor.getWindowToken(), 0);
-                    immersive();
-                }
-            }
-        });
+        runOnUiThread(() -> applyKeyboard(show));
+    }
+
+    private void applyKeyboard(final boolean show) {
+        View decor = getWindow().getDecorView();
+        InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (imm == null) {
+            return;
+        }
+        if (show) {
+            decor.setFocusable(true);
+            decor.setFocusableInTouchMode(true);
+            decor.requestFocus();
+            imm.showSoftInput(decor, InputMethodManager.SHOW_FORCED);
+            showPreview();
+        } else {
+            hidePreview();
+            imm.hideSoftInputFromWindow(decor.getWindowToken(), 0);
+            immersive();
+        }
     }
 
     /** The battery: percent (-1 unknown) and BatteryManager's status (2 charging, 5 full, else draining). */
@@ -217,40 +214,33 @@ public class PlayROActivity extends NativeActivity {
 
     /** Opens Settings' "All files access" page for PlayRO. */
     public void askAllFiles() {
-        runOnUiThread(new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    Intent i = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                            Uri.parse("package:" + getPackageName()));
-                    startActivity(i);
-                } catch (Throwable t) {
-                    // no such page (a stripped-down Android): the app's own folder still works
-                }
-            }
-        });
+        runOnUiThread(this::openAllFilesSettings);
+    }
+
+    private void openAllFilesSettings() {
+        try {
+            Intent i = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                    Uri.parse("package:" + getPackageName()));
+            startActivity(i);
+        } catch (Throwable t) {
+            // no such page (a stripped-down Android): the app's own folder still works
+        }
     }
 
     /** The game files are missing: a dialog saying where they go, its "Allow access" opening askAllFiles. */
     public void askGameFiles(final String title, final String text, final boolean offerAccess) {
-        runOnUiThread(new Runnable() {
-            @Override
-            public void run() {
-                AlertDialog.Builder b = new AlertDialog.Builder(PlayROActivity.this).setTitle(title).setMessage(text);
-                if (offerAccess) {
-                    b.setPositiveButton("Allow access", new android.content.DialogInterface.OnClickListener() {
-                        @Override
-                        public void onClick(android.content.DialogInterface d, int which) {
-                            askAllFiles();
-                        }
-                    });
-                    b.setNegativeButton("Later", null);
-                } else {
-                    b.setPositiveButton(android.R.string.ok, null);
-                }
-                b.show();
-            }
-        });
+        runOnUiThread(() -> showGameFilesDialog(title, text, offerAccess));
+    }
+
+    private void showGameFilesDialog(final String title, final String text, final boolean offerAccess) {
+        AlertDialog.Builder b = new AlertDialog.Builder(PlayROActivity.this).setTitle(title).setMessage(text);
+        if (offerAccess) {
+            b.setPositiveButton("Allow access", (d, which) -> askAllFiles());
+            b.setNegativeButton("Later", null);
+        } else {
+            b.setPositiveButton(android.R.string.ok, null);
+        }
+        b.show();
     }
 
     /** The display cutout's safe insets in pixels: left, top, right, bottom (zeros without a cutout). */

@@ -18,12 +18,13 @@ library with its own copy of rAthena's globals) and the client on the main threa
 
 ## Be honest about the build machine
 
-- **The build scripts run on macOS on Apple silicon.** Mac and iOS need it anyway; Windows is cross-compiled there
-  with mingw-w64, Android with the NDK, and the Linux AppImage in Docker. The scripts also use macOS tools (`sips`,
-  `xcrun swift` for the icons, `shasum`, `stat -f`).
-- **There is no native Windows or Linux build script.** Building on Windows (MSYS2/MinGW) or natively on Linux should
-  be possible from the same sources (the AppImage build is a plain Linux build inside Ubuntu 20.04), but it is not
-  scripted or tested here.
+- **The original build scripts run on macOS on Apple silicon.** Mac and iOS need it anyway; Windows can be cross-compiled
+  there with mingw-w64, Android with the NDK, and the Linux AppImage in Docker. Those scripts also use macOS tools
+  (`sips`, `xcrun swift` for the icons, `shasum`, `stat -f`).
+- **Native Windows build scripts (MSYS2 / MinGW-w64)** are included for **Windows** (`windows/build-win.sh`) and
+  **Android** (`android/build.sh` with updated `android/env.sh` and `android/servers/build-servers.sh`).
+- **There is no native Linux build script.** Building natively on Linux should be possible from the same sources (the
+  AppImage build is a plain Linux build inside Ubuntu 20.04), but it is not scripted or tested here.
 - **The native Steam Deck host** builds on the Deck itself (deck/README.md). The AppImage is the easier way to the
   Deck.
 
@@ -114,6 +115,101 @@ Output: `build/windows/PlayRO/` (PlayRO.exe, the server DLLs, server data, HUD a
 `build/windows/PlayRO-windows.zip`. No game files are inside: on the PC, put the contents of `data/client` (or the
 game-data zip's `PlayRO` folder) beside `PlayRO.exe`, or let the app ask for the folder once. Windows 10/11 x64; the
 build is not code-signed, so SmartScreen warns on first run.
+
+## Building natively on Windows (MSYS2 / MinGW-w64)
+
+You can build both the **Windows** executable (`PlayRO.exe`) and the **Android** APK directly on Windows 10/11 x64 using
+an **MSYS2 MINGW64** shell.
+
+### 1. Prerequisites to install
+
+1. **[MSYS2](https://www.msys2.org/):** Install to the default path (`C:\msys64`). Open the **MSYS2 MINGW64** terminal
+   and install the build tools and libraries:
+   ```sh
+   pacman -Syu
+   pacman -S --needed \
+     git \
+     mingw-w64-x86_64-gcc \
+     mingw-w64-x86_64-binutils \
+     mingw-w64-x86_64-cmake \
+     mingw-w64-x86_64-make \
+     make \
+     python3 \
+     sqlite3 \
+     curl \
+     openssl \
+     tar
+   ```
+   *(Optional)* For higher-quality icon resizing in pure Python, install Pillow (`pip3 install pillow` or
+   `pacman -S mingw-w64-x86_64-python-pillow`). Without it, the build scripts fall back to a built-in PNG resizer.
+2. **[Rust (rustup)](https://rustup.rs/):** Install Rust on Windows (`x86_64-pc-windows-gnu` toolchain for Windows builds,
+   and `aarch64-linux-android` for Android builds). The build scripts automatically reuse `%USERPROFILE%\.cargo` and
+   `%USERPROFILE%\.rustup` when present.
+   ```sh
+   rustup toolchain install 1.97.1
+   rustup target add x86_64-pc-windows-gnu
+   ```
+   *(Optional)* For the English text layer (`ios/scripts/build-english.sh`):
+   ```sh
+   pip3 install pyyaml
+   ```
+3. **Additional prerequisites for Android builds on Windows:**
+   - **Android SDK** (default lookup: `%LOCALAPPDATA%\Android\Sdk`, override with `ANDROID_HOME`), installed via Android
+     Studio's SDK Manager or `sdkmanager`, with:
+     - `platform-tools`
+     - `build-tools` (latest)
+     - `platforms;android-36`
+     - `ndk;<version>` (latest NDK, or override with `ANDROID_NDK_HOME`)
+   - **JDK 21** (default lookup: `%LOCALAPPDATA%\Java\jdk-21`, override with `JAVA_HOME`).
+   - **Rust Android target and `cargo-ndk`:**
+     ```sh
+     rustup target add aarch64-linux-android
+     cargo install cargo-ndk --locked
+     ```
+
+### 2. Build Windows (`PlayRO.exe`) from MSYS2 MINGW64
+
+```sh
+# Optional (once, needs network): build the English text layer
+ios/scripts/build-english.sh
+
+# Full build: server DLLs + host executable + package + zip
+windows/build-win.sh
+```
+
+Individual steps are also supported: `windows/build-win.sh servers`, `host`, `package`, `zip`.
+
+- Output folder: `build/windows/PlayRO/`
+- Output archive: `build/windows/PlayRO-windows.zip`
+- On first run, place your game files in a `PlayRO/` folder next to `PlayRO.exe` or select the folder when prompted.
+- If `zlib` is not present inside `server/3rdparty/zlib/`, `windows/servers/build-servers-win.sh` automatically downloads
+  it (or uses a local tarball pointed to by `ZLIB_TARBALL`).
+
+### 3. Build Android (`PlayRO-<name>-android.apk`) from MSYS2 MINGW64
+
+```sh
+# Optional: set custom paths if you did not use the defaults
+# export ANDROID_HOME="C:/Users/<you>/AppData/Local/Android/Sdk"
+# export JAVA_HOME="C:/Users/<you>/AppData/Local/Java/jdk-21"
+
+# Full build: server .so libs + libplayro.so + signed APK
+android/build.sh
+```
+
+Individual steps are also supported: `android/build.sh servers`, `host`, `package`, `gamedata`.
+
+- Output APK: `build/android/PlayRO-dev-android.apk` (set `PLAYRO_BUILD=<version>` to customize the name and version).
+- The first run generates a local signing keystore at `~/Library/Android/playro-keystore/playro.jks` (override with
+  `PLAYRO_ANDROID_KEYSTORE`). Keep both the keystore and its `.pass` file safe and never commit them to git.
+- Install via `adb install -r build/android/PlayRO-dev-android.apk`.
+
+### Troubleshooting & Tips (Windows / Android)
+
+- **MinGW `ar` prefix for Rust crates (`cc-rs`, `ring`, `mlua-sys`):** If a crate fails looking for `x86_64-w64-mingw32-ar`, copy `/mingw64/bin/ar.exe` to `/mingw64/bin/x86_64-w64-mingw32-ar.exe` inside your MSYS2 MINGW64 environment.
+- **English text layer on Windows:** Install `mingw-w64-x86_64-python-yaml` (or `pip3 install pyyaml`) before running `ios/scripts/build-english.sh`.
+- **Sharp Windows `.exe` icon:** Install `mingw-w64-x86_64-python-pillow` to use `LANCZOS` resampling. Without Pillow, `windows/build-win.sh` uses a built-in premultiplied-alpha area resizer. Delete `build/windows/res/PlayRO.ico` before rebuilding if you change the icon or install Pillow.
+- **Android signing keystore:** Never commit `*.jks` or `*.pass` files. Set `PLAYRO_ANDROID_KEYSTORE` to point to a local keystore outside the repository.
+- **Missing item icons:** PlayRO loads loose `itemInfo_true.lub` / `itemInfo.lub` / `itemInfo_iRO.lub` / `itemInfo_en.lub` from `data/System/` **only when stored as plain Lua source** (compiled Lua bytecode is ignored). If newer item icons appear blank, place a plain-text `itemInfo_true.lub` matching your GRFs in `data/System/`.
 
 ## Linux / Steam Deck (AppImage)
 

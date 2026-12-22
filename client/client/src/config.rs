@@ -780,7 +780,7 @@ impl Config {
     /// hf: Frame rate's cap. mf: 120, 60 or 30; anything else (d57e's Auto 0, no key) is 60 steady
     pub fn effective_frame_cap(&self) -> u32 {
         match self.frame_cap {
-            30 | 60 | 120 => self.frame_cap,
+            24 | 30 | 60 | 120 => self.frame_cap,
             _ => 60,
         }
     }

@@ -668,6 +668,9 @@ FILE* ra_embedded_log = nullptr;
 #endif
 
 #endif// not _WIN32
+#if defined(RA_EMBEDDED) && defined(_WIN32)
+FILE* ra_embedded_log = nullptr;
+#endif
 
 char timestamp_format[20] = ""; //For displaying Timestamps
 

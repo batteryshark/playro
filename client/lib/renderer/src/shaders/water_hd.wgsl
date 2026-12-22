@@ -97,16 +97,21 @@ fn hash2(p: vec2<f32>) -> f32 {
     return fract((p3.x + p3.y) * p3.z);
 }
 
-// Value noise with a quintic fade: (value, d/dx, d/dy).
-fn noised(p: vec2<f32>) -> vec3<f32> {
-    let i = floor(p);
-    let f = p - i;
+// Periodic value noise with a quintic fade: seamless tileable without seam lines.
+fn noised_periodic(p: vec2<f32>, period: f32) -> vec3<f32> {
+    let i0 = floor(p);
+    let f = p - i0;
     let u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     let du = 30.0 * f * f * (f * (f - 2.0) + 1.0);
-    let a = hash2(i);
-    let b = hash2(i + vec2<f32>(1.0, 0.0));
-    let c = hash2(i + vec2<f32>(0.0, 1.0));
-    let d = hash2(i + vec2<f32>(1.0, 1.0));
+    let per = max(period, 1.0);
+    let ia = i0 - per * floor(i0 / per);
+    let ib = (i0 + vec2<f32>(1.0, 0.0)) - per * floor((i0 + vec2<f32>(1.0, 0.0)) / per);
+    let ic = (i0 + vec2<f32>(0.0, 1.0)) - per * floor((i0 + vec2<f32>(0.0, 1.0)) / per);
+    let id = (i0 + vec2<f32>(1.0, 1.0)) - per * floor((i0 + vec2<f32>(1.0, 1.0)) / per);
+    let a = hash2(ia);
+    let b = hash2(ib);
+    let c = hash2(ic);
+    let d = hash2(id);
     let k1 = b - a;
     let k2 = c - a;
     let k4 = a - b - c + d;
@@ -115,12 +120,17 @@ fn noised(p: vec2<f32>) -> vec3<f32> {
     return vec3<f32>(value, grad);
 }
 
+// Value noise with a quintic fade: (value, d/dx, d/dy).
+fn noised(p: vec2<f32>) -> vec3<f32> {
+    return noised_periodic(p, 64.0);
+}
+
 // The sky the surface reflects: the map's fog colour when it has fog, a pale blue otherwise, deeper
 // toward the zenith, with a glow around the sun. `up` is how far the ray points up (0 horizon, 1 zenith).
 fn sky_colour(up: f32, toward_sun: f32, lit: vec3<f32>) -> vec3<f32> {
-    let horizon = select(vec3<f32>(0.62, 0.74, 0.86), srgb_to_linear(fog.color.rgb), fog.enabled > 0.0);
-    let zenith = horizon * vec3<f32>(0.55, 0.72, 1.0);
-    let sun = srgb_to_linear(light.diffuse_color.rgb) * pow(max(toward_sun, 0.0), 24.0) * 0.5;
+    let horizon = select(vec3<f32>(0.42, 0.58, 0.76), srgb_to_linear(fog.color.rgb) * 0.85, fog.enabled > 0.0);
+    let zenith = horizon * vec3<f32>(0.45, 0.65, 0.95);
+    let sun = srgb_to_linear(light.diffuse_color.rgb) * pow(max(toward_sun, 0.0), 32.0) * 0.25;
     return mix(horizon, zenith, up) * lit + sun;
 }
 
@@ -175,10 +185,10 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // ---- waves: three octaves for the shape, the finest also breaks up refraction and the sun path,
     // a fourth only modulates the glitter
     let speed = 0.12 + 0.18 * log(1.0 + clamp(water.wave_speed, 0.0, 8.0)) / log(9.0);
-    let n1 = noised(p * 0.55 + vec2<f32>(t * speed * 0.9, t * speed * 0.6));
-    let n2 = noised(p * 1.35 + vec2<f32>(-t * speed * 0.7, t * speed * 0.8) + 37.0);
-    let n3 = noised(p * 3.1 + vec2<f32>(t * speed * 1.4, -t * speed * 1.1) + 91.0);
-    let n4 = noised(p * 6.5 + vec2<f32>(t * speed * 2.0, -t * speed * 1.6) + 173.0);
+    let n1 = noised_periodic(p * 1.25 + vec2<f32>(t * speed * 0.9, t * speed * 0.6), 64.0);
+    let n2 = noised_periodic(p * 3.0 + vec2<f32>(-t * speed * 0.7, t * speed * 0.8) + 37.0, 64.0);
+    let n3 = noised_periodic(p * 6.5 + vec2<f32>(t * speed * 1.4, -t * speed * 1.1) + 91.0, 64.0);
+    let n4 = noised_periodic(p * 13.0 + vec2<f32>(t * speed * 2.0, -t * speed * 1.6) + 173.0, 64.0);
 
     // what lies behind the surface, straight through
     let lin_water = view_depth(in.clip_position.z);
@@ -233,7 +243,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // ---- reflection: RO's camera never gets near grazing (NdotV stays around 0.45..0.9), so the
     // reachable band is spread over a useful range rather than read off the bottom of a physical curve;
     // shallow water reflects less so the bed shows through
-    let fresnel = mix(0.10, 0.45, smoothstep(0.92, 0.45, n_dot_v)) * mix(0.35, 1.0, smoothstep(0.0, 2.0, depth));
+    let fresnel = mix(0.04, 0.24, smoothstep(0.92, 0.45, n_dot_v)) * mix(0.25, 0.85, smoothstep(0.0, 2.0, depth));
     let r = reflect(-v, n);
     let sky = sky_colour(clamp(dot(r, UP), 0.0, 1.0), dot(r, l), lit);
     // a reflection belongs to the water: it takes on some of the body colour
@@ -248,15 +258,15 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 
     // ---- sun glitter: the swell picks the sun path, the fine layer breaks it into sparkles, which only
     // deeper water has; reflectivity gates it like any reflection
-    let glitter = min(sheen * mix(1.0, 0.2 + 0.8 * sparkle, calm), 0.6) * clamp(fresnel / 0.45, 0.0, 1.0);
-    col += srgb_to_linear(light.diffuse_color.rgb) * glitter * smoothstep(0.0, 0.25, sun_up) * 1.6;
+    let glitter = min(sheen * mix(1.0, 0.2 + 0.8 * sparkle, calm), 0.35) * clamp(fresnel / 0.24, 0.0, 1.0);
+    col += srgb_to_linear(light.diffuse_color.rgb) * glitter * smoothstep(0.0, 0.25, sun_up) * 0.8;
 
     // ---- shore foam: patchy, drifting, only where the ground rises to the surface
     let foam_band = 1.0 - smoothstep(0.05, 0.45, depth);
-    let foam_noise = noised(p * 2.2 + vec2<f32>(t * 0.05, -t * 0.04)).x * 0.65
-        + noised(p * 5.3 + vec2<f32>(-t * 0.08, t * 0.06) + 11.0).x * 0.35;
-    let foam = foam_band * smoothstep(0.42, 0.72, foam_noise);
-    col = mix(col, vec3<f32>(0.86, 0.91, 0.96) * lit, foam * 0.55);
+    let foam_noise = noised_periodic(p * 4.5 + vec2<f32>(t * 0.05, -t * 0.04), 64.0).x * 0.65
+        + noised_periodic(p * 10.5 + vec2<f32>(-t * 0.08, t * 0.06) + 11.0, 64.0).x * 0.35;
+    let foam = foam_band * smoothstep(0.48, 0.78, foam_noise);
+    col = mix(col, vec3<f32>(0.82, 0.89, 0.96) * lit, foam * 0.35);
 
     let debug = i32(water.debug);
     if (debug > 0) {

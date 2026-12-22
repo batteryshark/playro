@@ -40,7 +40,7 @@ const RATE_STEPS: [i32; 12] = [50, 100, 200, 300, 500, 1000, 1500, 2000, 2500, 5
 /// A death penalty's (hundredths of a percent)
 const PERCENT_STEPS: [i32; 9] = [0, 50, 100, 200, 300, 500, 1000, 2000, 5000];
 /// A number's
-const NUMBER_STEPS: [i32; 14] = [0, 1, 2, 5, 10, 20, 25, 50, 100, 150, 200, 250, 500, 1000];
+const NUMBER_STEPS: [i32; 16] = [0, 1, 2, 5, 10, 20, 25, 50, 100, 150, 200, 250, 500, 750, 999, 1000];
 
 /// What the server said, as the page shows it
 #[derive(Debug, Clone, PartialEq, Eq)]

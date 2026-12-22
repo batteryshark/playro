@@ -304,6 +304,9 @@ fn main() {
     tracing::info!("starting the game");
     // Exit Game: save, stop the servers, end the process (as iOS and the Mac)
     nostalre_client::set_exit_hook(lifecycle::save_and_quit);
+    nostalre_client::set_frame_rate_hook(|hz| {
+        tracing::debug!("frames: host received target rate {hz} fps");
+    });
     // a save when the window loses focus (Alt+Tab, minimized)
     nostalre_client::set_focus_lost_hook(lifecycle::save_on_focus_lost);
     // gear comparison: the map server's hypothetical equip

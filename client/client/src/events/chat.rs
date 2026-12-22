@@ -342,6 +342,14 @@ impl App {
         let busy = msg_id == nostalre_game::server_window::MSG_BUSY;
         if busy {
             self.clear_unshown_server_windows();
+            let pending_npc = self.windows.npc_dialog.dialog.npc_id;
+            if pending_npc != 0 {
+                self.channel.send_packet(nostalre_network::build_npc_close_packet(
+                    pending_npc,
+                    self.active_packetver,
+                ));
+                self.windows.npc_dialog.dialog.close();
+            }
             // d60d (playtest: "please finish conversation, manufacturing and try again" at the Warper, nothing open): a
             // shop the server still holds (its npc_shopid) and the client has closed refuses every NPC; with no shop
             // on screen, 0x09d4 forgets it, and the talk just refused is sent again, once

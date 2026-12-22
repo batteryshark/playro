@@ -41,8 +41,22 @@ bool IsCurrentUserLocalAdministrator(void){
 	const DWORD ACCESS_WRITE = 2;
 
 
-	__try
+	struct WinApiCleanup {
+		PACL& pACL;
+		PSECURITY_DESCRIPTOR& psdAdmin;
+		PSID& psidAdmin;
+		HANDLE& hImpersonationToken;
+		HANDLE& hToken;
+		~WinApiCleanup() {
+			if (pACL) LocalFree(pACL);
+			if (psdAdmin) LocalFree(psdAdmin);
+			if (psidAdmin) FreeSid(psidAdmin);
+			if (hImpersonationToken) CloseHandle(hImpersonationToken);
+			if (hToken) CloseHandle(hToken);
+		}
+	} winapi_cleanup{pACL, psdAdmin, psidAdmin, hImpersonationToken, hToken};
 	{
+
 
 		/*
 		AccessCheck() requires an impersonation token.  We first get a
@@ -58,18 +72,18 @@ bool IsCurrentUserLocalAdministrator(void){
 			TRUE, &hToken))
 		{
 			if (GetLastError() != ERROR_NO_TOKEN)
-				__leave;
+				goto winapi_exit;
 
 			if (!OpenProcessToken(GetCurrentProcess(),
 
 				TOKEN_DUPLICATE | TOKEN_QUERY, &hToken))
-				__leave;
+				goto winapi_exit;
 		}
 
 		if (!DuplicateToken(hToken, SecurityImpersonation,
 
 			&hImpersonationToken))
-			__leave;
+			goto winapi_exit;
 
 
 		/*
@@ -87,16 +101,16 @@ bool IsCurrentUserLocalAdministrator(void){
 			SECURITY_BUILTIN_DOMAIN_RID,
 			DOMAIN_ALIAS_RID_ADMINS,
 			0, 0, 0, 0, 0, 0, &psidAdmin))
-			__leave;
+			goto winapi_exit;
 
 		psdAdmin = LocalAlloc(LPTR, SECURITY_DESCRIPTOR_MIN_LENGTH);
 		if (psdAdmin == nullptr)
-			__leave;
+			goto winapi_exit;
 
 		if (!InitializeSecurityDescriptor(psdAdmin,
 
 			SECURITY_DESCRIPTOR_REVISION))
-			__leave;
+			goto winapi_exit;
 
 		// Compute size needed for the ACL.
 		dwACLSize = sizeof(ACL) + sizeof(ACCESS_ALLOWED_ACE) +
@@ -104,20 +118,20 @@ bool IsCurrentUserLocalAdministrator(void){
 
 		pACL = (PACL)LocalAlloc(LPTR, dwACLSize);
 		if (pACL == nullptr)
-			__leave;
+			goto winapi_exit;
 
 		if (!InitializeAcl(pACL, dwACLSize, ACL_REVISION2))
-			__leave;
+			goto winapi_exit;
 
 		dwAccessMask = ACCESS_READ | ACCESS_WRITE;
 
 		if (!AddAccessAllowedAce(pACL, ACL_REVISION2, dwAccessMask,
 
 			psidAdmin))
-			__leave;
+			goto winapi_exit;
 
 		if (!SetSecurityDescriptorDacl(psdAdmin, TRUE, pACL, FALSE))
-			__leave;
+			goto winapi_exit;
 
 		/*
 		AccessCheck validates a security descriptor somewhat;
@@ -128,7 +142,7 @@ bool IsCurrentUserLocalAdministrator(void){
 		SetSecurityDescriptorOwner(psdAdmin, psidAdmin, FALSE);
 
 		if (!IsValidSecurityDescriptor(psdAdmin))
-			__leave;
+			goto winapi_exit;
 
 		dwAccessDesired = ACCESS_READ;
 
@@ -146,17 +160,9 @@ bool IsCurrentUserLocalAdministrator(void){
 			&fReturn))
 		{
 			fReturn = FALSE;
-			__leave;
+			goto winapi_exit;
 		}
-	}
-	__finally
-	{
-		// Clean up.
-		if (pACL) LocalFree(pACL);
-		if (psdAdmin) LocalFree(psdAdmin);
-		if (psidAdmin) FreeSid(psidAdmin);
-		if (hImpersonationToken) CloseHandle(hImpersonationToken);
-		if (hToken) CloseHandle(hToken);
+winapi_exit: ;
 	}
 
 	return fReturn == TRUE;

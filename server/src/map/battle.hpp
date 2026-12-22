@@ -783,6 +783,7 @@ struct Battle_Config
 	int32 overweight_blocks_attack; // PlayRO ow: at major_overweight_rate (SC_WEIGHT90) no normal attack either, as kRO (1 on, 0 rAthena's)
 	int32 taekwon_ranker_after; // PlayRO rk: a top-10 Taekwon's Ranker perks as SG/SL/SE/SR: 2 Full, 1 Partial (HP/SP x2), 0 Off (official)
 	int32 taekwon_max_base_level; // PlayRO rk: the Taekwon's (and Baby Taekwon's) base level cap: 175 (db/re/job_exp.yml) or 99 (official)
+	int32 fourth_max_base_level; // 4th class base level cap (configurable up to MAX_LEVEL)
 	int32 solo_item_storage; // PlayRO qs: Kafra storage and the cart take NoStorage / NoCart and character-bound items (1 on, 0 rAthena's)
 	int32 solo_item_drop; // PlayRO qs: NoDrop and bound items may be dropped (1 on, 0 rAthena's)
 	int32 auto_identify; // PlayRO id: every item comes identified, and unidentified ones are identified at login (1 on, 0 rAthena's)

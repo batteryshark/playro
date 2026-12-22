@@ -616,6 +616,20 @@ impl QuestWindow {
         let rgap = 6.0;
         let rh = touch.max(52.0);
         let rows = (((list.h + rgap) / (rh + rgap)).floor() as usize).max(1);
+        if !ids.is_empty() && (ui.ctx.key_up || ui.ctx.key_down) {
+            let cur = self.selected.and_then(|s| ids.iter().position(|&id| id == s)).unwrap_or(0);
+            let next = if ui.ctx.key_down {
+                (cur + 1).min(ids.len() - 1)
+            } else {
+                cur.saturating_sub(1)
+            };
+            self.selected = Some(ids[next]);
+            if next < self.scroll {
+                self.scroll = next;
+            } else if next >= self.scroll + rows {
+                self.scroll = next + 1 - rows;
+            }
+        }
         if std::mem::take(&mut self.reveal)
             && let Some(i) = self.selected.and_then(|s| ids.iter().position(|&id| id == s))
             && (i < self.scroll || i >= self.scroll + rows)
@@ -734,8 +748,11 @@ impl QuestWindow {
                 let go = Rect::new(px, button.y, bw, touch);
                 // fx3 (rv3 Q3): greyed with its reason over it when there is no way from here
                 let blocked = self.go_block.as_ref().filter(|(q, _)| *q == id).map(|(_, why)| why.clone());
-                if glass::button_scaled(ui, GO_BTN_ID, go, "Go", glass::Kind::Primary, blocked.is_none(), k) && blocked.is_none() {
+                let go_clicked = glass::button_scaled(ui, GO_BTN_ID, go, "Go", glass::Kind::Primary, blocked.is_none(), k) && blocked.is_none();
+                if go_clicked || (ui.ctx.key_enter && blocked.is_none()) {
                     self.pending_go = Some(QuestGo::Walk(id));
+                } else if ui.ctx.key_enter {
+                    self.pending_go = Some(QuestGo::Map(id));
                 }
                 if let Some(why) = &blocked {
                     let line = glass::fit(ui, why, pw, 1.0);

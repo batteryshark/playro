@@ -285,6 +285,68 @@ impl MinimapWindow {
         ((12u8.wrapping_sub(dir) % 8) as f32) * std::f32::consts::FRAC_PI_4 + std::f32::consts::PI
     }
 
+    fn rounded_quad_vertices_uv(
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        radius: f32,
+        uv_min: [f32; 2],
+        uv_max: [f32; 2],
+        color: [f32; 4],
+    ) -> (Vec<nostalre_renderer::ui_renderer::UiVertex>, Vec<u32>) {
+        let r = radius.max(0.0).min(w * 0.5).min(h * 0.5);
+        if r <= 0.25 {
+            let (v, i) = draw::quad_vertices_uv(x, y, w, h, uv_min, uv_max, color);
+            return (v.into(), i.into());
+        }
+        let segs = 6usize;
+        let mut pts: Vec<(f32, f32)> = Vec::new();
+        let corners = [
+            (x + w - r, y + r, -std::f32::consts::FRAC_PI_2, 0.0),
+            (x + w - r, y + h - r, 0.0, std::f32::consts::FRAC_PI_2),
+            (x + r, y + h - r, std::f32::consts::FRAC_PI_2, std::f32::consts::PI),
+            (x + r, y + r, std::f32::consts::PI, std::f32::consts::PI * 1.5),
+        ];
+        for (cx, cy, a0, a1) in corners {
+            for s in 0..=segs {
+                let t = s as f32 / segs as f32;
+                let a = a0 + (a1 - a0) * t;
+                pts.push((cx + r * a.cos(), cy + r * a.sin()));
+            }
+        }
+        let cx = x + w * 0.5;
+        let cy = y + h * 0.5;
+        let map_uv = |px: f32, py: f32| -> [f32; 2] {
+            let tx = if w > 0.0 { ((px - x) / w).clamp(0.0, 1.0) } else { 0.0 };
+            let ty = if h > 0.0 { ((py - y) / h).clamp(0.0, 1.0) } else { 0.0 };
+            [
+                uv_min[0] + (uv_max[0] - uv_min[0]) * tx,
+                uv_min[1] + (uv_max[1] - uv_min[1]) * ty,
+            ]
+        };
+        let mut vertices = Vec::with_capacity(pts.len() + 1);
+        vertices.push(nostalre_renderer::ui_renderer::UiVertex {
+            position: [cx, cy],
+            tex_coord: map_uv(cx, cy),
+            color,
+        });
+        for (px, py) in &pts {
+            vertices.push(nostalre_renderer::ui_renderer::UiVertex {
+                position: [*px, *py],
+                tex_coord: map_uv(*px, *py),
+                color,
+            });
+        }
+        let n = pts.len() as u32;
+        let mut indices = Vec::with_capacity((pts.len() as usize) * 3);
+        for k in 1..=n {
+            let next = if k == n { 1 } else { k + 1 };
+            indices.extend_from_slice(&[0, k, next]);
+        }
+        (vertices, indices)
+    }
+
     fn draw_dot(ui: &mut UiFrame, cx: f32, cy: f32, size: f32, color: [f32; 4]) {
         let half = size / 2.0;
         let (v, i) = draw::quad_vertices(cx - half, cy - half, size, size, color);
@@ -410,7 +472,7 @@ impl InGameWindow for MinimapWindow {
                 Some(path) => (TextureRef::Named(path.clone().into()), [1.0, 1.0, 1.0, alpha]),
                 None => (TextureRef::White, [0.05, 0.05, 0.08, alpha]),
             };
-            let (v, i) = draw::quad_vertices_uv(x, y, size, size, uv_min, uv_max, color);
+            let (v, i) = Self::rounded_quad_vertices_uv(x, y, size, size, 8.0, uv_min, uv_max, color);
             ui.draw_calls.push(DrawCall {
                 vertices: v.into(),
                 indices: i.into(),

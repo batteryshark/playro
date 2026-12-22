@@ -221,14 +221,8 @@ impl Menu {
         let at = PAD_TABS.iter().position(|&t| t == self.screen).unwrap_or(0);
         // fx2 (rv2 F18): upright by touch, when the labels would scroll: every tab but the open one as its icon (all
         // eight then fit, none hidden), the open one named
-        let icon_w = (band.h - 14.0 + 10.0).floor();
-        let icons = s.narrow && !self.pad && row_width(&widths, gap) > fits_in && {
-            let w: Vec<f32> = widths.iter().enumerate().map(|(i, &w)| if i == at { w } else { icon_w }).collect();
-            row_width(&w, gap) <= fits_in
-        };
-        if icons {
-            widths = widths.iter().enumerate().map(|(i, &w)| if i == at { w } else { icon_w }).collect();
-        }
+        let _icon_w = (band.h - 14.0 + 10.0).floor();
+        let icons = false;
         let scrolls = row_width(&widths, gap) > fits_in;
         // (a controller's LB / RB glyphs say there are more; touch gets arrowheads to tap)
         let chev = if scrolls && !self.pad { 26.0 } else { 0.0 };

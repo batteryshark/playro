@@ -107,6 +107,28 @@ menus). Turn it sideways and you're back in landscape, with nothing lost.
 
 The full list is in [docs/FEATURES.md](docs/FEATURES.md).
 
+## Changes in MyPlayRo
+
+This fork builds on upstream PlayRO with native Windows/Android build support and several gameplay, UI, and server fixes:
+
+### Native Windows & Android Builds
+- **MSYS2 / MinGW-w64 Windows build:** Added `windows/build-win.sh` and `windows/servers/build-servers-win.sh` to compile the server DLLs (`libnostalre-sqlite`, `libnostalre-login`, `libnostalre-char`, `libnostalre-map`), `PlayRO.exe`, and `PlayRO-windows.zip` natively on Windows.
+- **MinGW compatibility fixes:** Added `ra_embedded_log` support for embedded Windows builds (`server/src/common/showmsg.cpp`), replaced MSVC SEH blocks with RAII cleanup (`server/src/common/winapi.cpp`), and added `-DRA_SQLITE` for map helper units.
+- **Pure-Python Windows icon fallback:** `windows/build-win.sh` uses Pillow (`LANCZOS`) when installed and falls back to an area-averaged PNG resizer with premultiplied alpha when Pillow is absent (unused nearest-neighbor helper removed).
+- **Android on Windows (MSYS2 + JDK 21):** Updated `android/env.sh`, `android/servers/build-servers.sh`, and `android/build.sh` with POSIX path conversion (`cygpath`), Windows NDK 27+ LLVM toolchain detection, portable response-file linking, Python `zipfile` packaging, and pure-Python icon resizing.
+- **R8 / JDK 21 compatibility:** Replaced anonymous inner classes in `android/app/java/com/batteryshark/playro/PlayROActivity.java` with method references/lambdas to avoid R8 `NullPointerException` failures under JDK 21.
+- **Packaging fix:** Changed `npc/` copy to `npc/.` in `windows/build-win.sh` and `android/build.sh` to prevent duplicated `npc/npc/` folders on MINGW64.
+
+### Gameplay, UI & Server Fixes
+- **4th class max Base Level up to 999:** Raised `MAX_LEVEL` to `999` (`server/src/map/map.hpp`), added configurable `fourth_max_base_level` (`server/src/map/battle.hpp`, `battle.cpp`, `pc.cpp`), extended `server/db/re/job_exp.yml` (Lv 200–999), and added `750` and `999` steps in the Server Rules UI (`client/lib/ui-component/src/game/server_rules_window.rs`). Job level cap is unchanged.
+- **Character deletion birthdate bypass (local play):** Bypassed birthdate mismatch blocking in `server/src/char/char_clif.cpp` for local `CHAR_DEL_BIRTHDATE` deletion.
+- **Frame rate cap & Android rotation:** Added a `24 (battery)` frame-rate cap option on Windows and Android (`client/lib/ui-component/src/menu/settings.rs`, `client/client/src/main.rs`, `config.rs`) and changed Android orientation from `sensorLandscape` to `fullUser` (`android/app/AndroidManifest.xml`).
+- **Portrait minimap & rounded corners:** Added `rounded_quad_vertices_uv` (`8.0` px radius) in `client/lib/ui-component/src/game/minimap_window.rs` and a collapsible `portrait_map_compact` mode in `client/lib/ui-component/src/hud/mod.rs` (cycles Large → Compact → Closed; medallion reopens Large).
+- **Portrait top menu tabs:** Disabled dynamic icon toggling (`let icons = false;`) in `client/lib/ui-component/src/menu/glass_menu.rs` to stop tab layout shifts on touch.
+- **Gamepad navigation:** Added selection and action handling in `quest_window.rs` and `step_id_list` support across Bestiary, Cards, and Items in `client/lib/ui-component/src/game/journal_window.rs`.
+- **NPC `"Busy"` dialog lock fix:** Added `GameEvent::NpcDialogClose` (`client/client/src/events/mod.rs`) and immediate `build_npc_close_packet` handling (`client/client/src/events/chat.rs`) so closing dialogs clears `"Busy"` locks cleanly; fixed empty menu entries in `kafra_porter.txt`.
+- **Seamless HD water shader:** Added `noised_periodic` tileable noise and tuned wave/specular brightness in `client/lib/renderer/src/shaders/water_hd.wgsl`.
+
 ## Building
 
 The short version, on an Apple-silicon Mac with your game files in `data/client`:

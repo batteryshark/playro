@@ -858,6 +858,15 @@ impl JournalWindow {
         if self.pick[0].is_none_or(|p| !list.iter().any(|m| m.id == p)) {
             self.pick[0] = list.first().map(|m| m.id);
         }
+        {
+            let mob_ids: Vec<u32> = list.iter().map(|m| m.id).collect();
+            let rh = touch.max(48.0);
+            let mut picked = self.pick[0];
+            let mut off = self.offset[1];
+            self.step_id_list(ui, &mob_ids, &mut picked, &mut off, area, rh);
+            self.pick[0] = picked;
+            self.offset[1] = off;
+        }
         let mut offset = self.offset[1];
         let rh = touch.max(44.0);
         // ju: the pick kept in sight when it changes (a link followed lands on a row that shows)
@@ -1138,6 +1147,34 @@ impl JournalWindow {
         out
     }
 
+    fn step_id_list(
+        &self,
+        ui: &UiFrame,
+        ids: &[u32],
+        picked: &mut Option<u32>,
+        offset: &mut usize,
+        area: Rect,
+        row_h: f32,
+    ) {
+        if ids.is_empty() || ui.focused() == Some(SEARCH_ID) || !(ui.ctx.key_up || ui.ctx.key_down) {
+            return;
+        }
+        let gap = 6.0;
+        let vis = (((area.h + gap) / (row_h + gap)).floor() as usize).max(1);
+        let cur = picked.and_then(|id| ids.iter().position(|&x| x == id)).unwrap_or(0);
+        let next = if ui.ctx.key_down {
+            (cur + 1).min(ids.len() - 1)
+        } else {
+            cur.saturating_sub(1)
+        };
+        *picked = Some(ids[next]);
+        if next < *offset {
+            *offset = next;
+        } else if next >= *offset + vis {
+            *offset = next + 1 - vis;
+        }
+    }
+
     fn card_album(&mut self, ui: &mut UiFrame, ctx: &BuildCtx, body: Rect, touch: f32) {
         let owned = self.owned_cards(ctx);
         if self.card_index().is_none() {
@@ -1166,6 +1203,12 @@ impl JournalWindow {
         }
         let mut offset = self.offset[2];
         let rh = touch.max(48.0);
+        {
+            let card_ids: Vec<u32> = list.iter().map(|c| c.id).collect();
+            let mut picked = self.pick[1];
+            self.step_id_list(ui, &card_ids, &mut picked, &mut offset, area, rh);
+            self.pick[1] = picked;
+        }
         let keep = pick_at(list.iter().map(|c| c.id), self.pick[1]);
         jump_to(self.focus_pick, keep, &mut offset);
         let rows = glass_sheet::rows(ui, LIST_SCROLL, ROW_BASE, MAX_ROWS, area, rh, &mut offset, list.len(), keep);
@@ -1357,6 +1400,12 @@ impl JournalWindow {
         }
         let mut offset = self.offset[3];
         let rh = touch.max(48.0);
+        {
+            let item_ids: Vec<u32> = list.iter().map(|(id, _)| *id).collect();
+            let mut picked = self.pick[2];
+            self.step_id_list(ui, &item_ids, &mut picked, &mut offset, area, rh);
+            self.pick[2] = picked;
+        }
         let keep = pick_at(list.iter().map(|(id, _)| *id), self.pick[2]);
         jump_to(self.focus_pick, keep, &mut offset);
         let rows = glass_sheet::rows(ui, LIST_SCROLL, ROW_BASE, MAX_ROWS, area, rh, &mut offset, list.len(), keep);

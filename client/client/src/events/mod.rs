@@ -759,9 +759,13 @@ impl App {
                 GameEvent::NpcDialogNext { npc_id } => {
                     self.windows.npc_dialog.dialog.wait_for_next(npc_id);
                 }
-                GameEvent::NpcDialogClose { .. } => {
+                GameEvent::NpcDialogClose { npc_id } => {
                     if self.windows.npc_dialog.dialog.is_open() {
                         self.windows.npc_dialog.dialog.wait_for_close();
+                    } else if npc_id != 0 {
+                        self.game.npc_cutins = [None, None, None];
+                        self.channel
+                            .send_packet(build_npc_close_packet(npc_id, self.active_packetver));
                     }
                 }
                 GameEvent::NpcDialogMenu { npc_id, items } => {
